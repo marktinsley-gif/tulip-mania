@@ -28,6 +28,8 @@ export const PLAYER_COUNT = 4;
  * @property {number} playerCount Always 4 for now.
  * @property {number} startingDeckSize Cards each player starts with (4..8). The lowest
  *   playerCount x startingDeckSize cards are dealt; the rest form the market.
+ * @property {1 | 2} decks How many 52-card decks are used. With two, every card appears twice;
+ *   when identical cards meet in a trick, the one played first beats the other.
  * @property {number} marketSize Face-up market cards (4).
  * @property {'original' | 'swapped'} suitPowers Which power each suit gives 2nd place.
  * @property {'random' | 'none' | number} startingTrump A random suit, no trumps, or a fixed suit (0..3).
@@ -61,6 +63,7 @@ export const TARGET_SCORES = Object.freeze({ short: 15, medium: 25, long: 35 });
 export const FRIENDS_RULES = Object.freeze({
   playerCount: PLAYER_COUNT,
   startingDeckSize: 6,
+  decks: 1,
   marketSize: 4,
   suitPowers: 'original',
   startingTrump: 'random',
@@ -83,6 +86,7 @@ export const DEFAULT_RULES = Object.freeze({
   ...FRIENDS_RULES,
   rotting: 'optional',
   buyTies: 'higher',
+  mustFollowSuit: false,
   endCondition: 'targetScore',
 });
 
@@ -102,11 +106,14 @@ export function normalizeRules(partial = {}) {
     throw new Error(`Invalid rules: ${msg}`);
   };
   if (r.playerCount !== PLAYER_COUNT) fail('the game is designed for exactly 4 players');
-  if (!Number.isInteger(r.startingDeckSize) || r.startingDeckSize < 4 || r.startingDeckSize > 8) {
-    fail('starting deck size must be a whole number from 4 to 8');
+  if (r.decks !== 1 && r.decks !== 2) fail('decks must be 1 or 2');
+  if (!Number.isInteger(r.startingDeckSize) || r.startingDeckSize < 4 || r.startingDeckSize > 6 * r.decks + 2) {
+    fail(`starting deck size must be a whole number from 4 to ${6 * r.decks + 2}`);
   }
+  // With two decks the starting decks take whole ranks (both copies of each card).
+  if (r.startingDeckSize % r.decks !== 0) fail('with two decks the starting deck size must be even');
   if (!Number.isInteger(r.marketSize) || r.marketSize < 1 || r.marketSize > 6) fail('market size must be 1 to 6');
-  if (52 - r.playerCount * r.startingDeckSize < r.marketSize + 1) fail('not enough cards left for the market');
+  if (52 * r.decks - r.playerCount * r.startingDeckSize < r.marketSize + 1) fail('not enough cards left for the market');
   if (!(r.suitPowers in POWER_PRESETS)) fail(`unknown suit powers "${r.suitPowers}"`);
   const t = r.startingTrump;
   if (!(t === 'random' || t === 'none' || (Number.isInteger(t) && t >= 0 && t <= 3))) {
@@ -162,7 +169,7 @@ export function powerTitle(power) {
 
 /** Ranks dealt as starting decks, as text such as "2 to 7". @param {Rules} rules */
 export function startingRankText(rules) {
-  const top = 1 + rules.startingDeckSize; // 4 players x n cards = the n lowest ranks
+  const top = 1 + rules.startingDeckSize / (rules.decks ?? 1); // 4 players x n cards = the lowest n / decks ranks
   return `2 to ${top}`;
 }
 

@@ -10,11 +10,11 @@ import { suitOf } from '../js/engine/cards.js';
 import { c, fourPlayers, scenario } from './helpers.js';
 
 /** Random positions from random games, for property tests. */
-function randomPositions(count, seed) {
+function randomPositions(count, seed, rules = {}) {
   const rng = createRng(seed);
   const out = [];
   for (let g = 0; out.length < count; g++) {
-    const s = createGame({ players: fourPlayers(), seed: `${seed}-${g}` });
+    const s = createGame({ players: fourPlayers(), seed: `${seed}-${g}`, rules });
     const stop = nextInt(rng, 90);
     for (let i = 0; i < stop && s.phase !== 'over'; i++) {
       const acts = legalActions(s);
@@ -50,7 +50,7 @@ test('determinize: imagined deals agree with everything the player can see', () 
 test('determinize: a player who showed out of a suit is not dealt unseen cards of it', () => {
   const rng = createRng(12);
   let checked = 0;
-  for (const s of randomPositions(300, 'voids')) {
+  for (const s of randomPositions(300, 'voids', { mustFollowSuit: true })) {
     const me = s.pending.player;
     const d = determinize(viewFor(s, me), me, rng);
     s.knowledge.voids.forEach((v, i) => {

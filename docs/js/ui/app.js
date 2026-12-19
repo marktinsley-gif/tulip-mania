@@ -21,7 +21,7 @@ const SAVE_KEY = RELEASE ? 'tulip-mania/release/save/v1' : 'tulip-mania/save/v1'
 const PREFS_KEY = RELEASE ? 'tulip-mania/release/prefs/v1' : 'tulip-mania/prefs/v1';
 
 // Bumped when the playtest's default rules change, so saved choices start from the new defaults.
-const RULES_VERSION = 3;
+const RULES_VERSION = 4;
 
 const DEFAULT_PREFS = {
   rulesVersion: RULES_VERSION,
@@ -129,7 +129,7 @@ function renderHome() {
       </div>
       ${RELEASE ? `<div class="box">
         <h2>How a day works</h2>
-        <p style="margin:0 0 8px">Everyone plays one card, following suit if they can, and every place gets something:</p>
+        <p style="margin:0 0 8px">Everyone plays one card${prefs.rules.mustFollowSuit ? ', following suit if they can' : ' (any card you like)'}, and every place gets something:</p>
         ${placeTableHtml(prefs.rules)}
         <p class="muted" style="margin:0">Your cards go to your own discard pile, and come back when your hand runs out. The first to reach the target score wins.</p>
       </div>` : `<div class="box">
@@ -156,7 +156,9 @@ function renderHome() {
           ${opt('any', 'Any market card', r.rescueChoice)}${opt('lowest', 'The cheapest market card', r.rescueChoice)}
         </select></div>
         <div class="field"><label for="deck-size">Starting deck</label><select id="deck-size">
-          ${[4, 5, 6, 7, 8].map((n) => opt(n, `${n} cards each (2 to ${n + 1}), market of ${52 - 4 * n}`, r.startingDeckSize)).join('')}
+          ${[[1, 4], [1, 5], [1, 6], [1, 7], [1, 8], [2, 8], [2, 10], [2, 12]]
+            .map(([d, n]) => opt(`${d}-${n}`, `${n} cards each (2 to ${1 + n / d}${d === 2 ? ', two of each' : ''}), market of ${52 * d - 4 * n}${d === 2 ? ', 2 decks' : ''}`, `${r.decks ?? 1}-${r.startingDeckSize}`))
+            .join('')}
         </select></div>
         <label class="check"><input type="checkbox" id="follow"${r.mustFollowSuit ? ' checked' : ''}><span>Players must follow suit</span></label>
       </div>`}
@@ -255,7 +257,8 @@ function readForm() {
       rotting: /** @type {any} */ (val('rotting')),
       gameLength: /** @type {any} */ (val('game-length')),
       endCondition: /** @type {any} */ (val('end-rule')),
-      startingDeckSize: Number(val('deck-size')),
+      decks: /** @type {any} */ (Number(val('deck-size').split('-')[0])),
+      startingDeckSize: Number(val('deck-size').split('-')[1]),
       mustFollowSuit: checked('follow'),
     }),
     table: { speed: /** @type {any} */ (val('speed')), pauseAfterDay: checked('pause'), openHands: checked('open-hands') },

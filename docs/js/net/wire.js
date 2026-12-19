@@ -113,7 +113,7 @@ export function unpackPublic(p, seats) {
     phase: p.phase,
     marketExhausted: p.flags[0],
     marketDeckEmpty: p.flags[1],
-    knowledge: { owner: new Array(52).fill(-1), voids: p.players.map(() => [false, false, false, false]) },
+    knowledge: { owner: new Array(52 * (p.rules?.decks ?? 1)).fill(-1), voids: p.players.map(() => [false, false, false, false]) },
     result: p.result,
     log: [],
     actionCount: p.actionCount,

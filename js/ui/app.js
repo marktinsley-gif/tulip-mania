@@ -21,7 +21,7 @@ const SAVE_KEY = RELEASE ? 'tulip-mania/release/save/v1' : 'tulip-mania/save/v1'
 const PREFS_KEY = RELEASE ? 'tulip-mania/release/prefs/v1' : 'tulip-mania/prefs/v1';
 
 // Bumped when the playtest's default rules change, so saved choices start from the new defaults.
-const RULES_VERSION = 3;
+const RULES_VERSION = 4;
 
 const DEFAULT_PREFS = {
   rulesVersion: RULES_VERSION,
@@ -129,7 +129,7 @@ function renderHome() {
       </div>
       ${RELEASE ? `<div class="box">
         <h2>How a day works</h2>
-        <p style="margin:0 0 8px">Everyone plays one card, following suit if they can, and every place gets something:</p>
+        <p style="margin:0 0 8px">Everyone plays one card${prefs.rules.mustFollowSuit ? ', following suit if they can' : ' (any card you like)'}, and every place gets something:</p>
         ${placeTableHtml(prefs.rules)}
         <p class="muted" style="margin:0">Your cards go to your own discard pile, and come back when your hand runs out. The first to reach the target score wins.</p>
       </div>` : `<div class="box">
