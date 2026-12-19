@@ -194,7 +194,7 @@ export function placeProbabilities(worlds, me, candidates, samples, rng) {
       const led = trick.ledSuit ?? suitOf(card);
       const mine = playStrength(card, led, trump);
       let better = 0;
-      for (const c of played) if (playStrength(c, led, trump) > mine) better++;
+      for (const c of played) if (playStrength(c, led, trump) >= mine) better++;
       for (let k = 0; k < later.length; k++) {
         const hand = w.players[later[k]].hand;
         if (!hand.length) continue;

@@ -1,4 +1,6 @@
-// Cards are integers 0..51: id = suit * 13 + (rank - 2).
+// Cards are integers 0..51: id = suit * 13 + (rank - 2). With two decks the
+// second deck's cards are 52..103 (the same layout plus 52): identical cards
+// have different ids, so every card can still be tracked.
 // Suits are numbered in their agreed order, lowest first:
 // clubs (0) < diamonds (1) < hearts (2) < spades (3).
 // Ranks run 2..14, with the Ace high (14).
@@ -14,16 +16,18 @@ const RANK_SHORT = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
 const RANK_LONG = { 11: 'Jack', 12: 'Queen', 13: 'King', 14: 'Ace' };
 
 export const DECK_SIZE = 52;
+/** The most decks a game may use. */
+export const MAX_DECKS = 2;
 
 /** @param {number} card */
-export const suitOf = (card) => Math.floor(card / 13);
+export const suitOf = (card) => Math.floor((card % DECK_SIZE) / 13);
 /** @param {number} card */
 export const rankOf = (card) => (card % 13) + 2;
 /** @param {number} suit @param {number} rank */
 export const cardOf = (suit, rank) => suit * 13 + (rank - 2);
 
-/** Every card in the deck, as ids 0..51. */
-export const allCards = () => Array.from({ length: DECK_SIZE }, (_, i) => i);
+/** Every card in play, as ids 0..51 (and 52..103 for a second deck). @param {number} [decks] */
+export const allCards = (decks = 1) => Array.from({ length: DECK_SIZE * decks }, (_, i) => i);
 
 /**
  * The single agreed card order: by rank, with suit breaking ties.
@@ -57,4 +61,4 @@ export const cardName = (card) => {
 export const isRedSuit = (suit) => suit === 1 || suit === 2;
 
 /** @param {unknown} card */
-export const isCard = (card) => Number.isInteger(card) && /** @type {number} */ (card) >= 0 && /** @type {number} */ (card) < DECK_SIZE;
+export const isCard = (card) => Number.isInteger(card) && /** @type {number} */ (card) >= 0 && /** @type {number} */ (card) < DECK_SIZE * MAX_DECKS;

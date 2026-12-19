@@ -40,7 +40,7 @@ export function createGame({ players, rules: partialRules, seed }) {
     throw new Error(`A game needs exactly ${rules.playerCount} players`);
   }
   const rng = createRng(seed);
-  const ordered = sortCards(allCards());
+  const ordered = sortCards(allCards(rules.decks));
   const startCount = rules.playerCount * rules.startingDeckSize;
   const low = shuffle(ordered.slice(0, startCount), rng);
   const high = shuffle(ordered.slice(startCount), rng);
@@ -86,7 +86,7 @@ export function createGame({ players, rules: partialRules, seed }) {
     // the owner of each card once it has been seen (-1 = not yet seen), and
     // each player's known void suits since their hand was last refilled.
     knowledge: {
-      owner: new Array(52).fill(-1),
+      owner: new Array(52 * rules.decks).fill(-1),
       voids: players.map(() => [false, false, false, false]),
     },
     result: null,
@@ -597,7 +597,8 @@ export function checkInvariants(state) {
   state.market.deck.forEach((c) => put(c, 'market deck'));
   state.trash.forEach((c) => put(c, 'trash'));
   if (state.trick && !state.resolution && state.phase !== 'over') state.trick.plays.forEach((pl) => put(pl.card, 'trick'));
-  if (seen.size !== 52) throw new Error(`Invariant: ${seen.size} cards accounted for, expected 52`);
+  const total = 52 * state.rules.decks;
+  if (seen.size !== total) throw new Error(`Invariant: ${seen.size} cards accounted for, expected ${total}`);
   for (let i = 1; i < state.market.faceUp.length; i++) {
     if (compareCards(state.market.faceUp[i - 1], state.market.faceUp[i]) > 0) throw new Error('Invariant: market is not sorted');
   }

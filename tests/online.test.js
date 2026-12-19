@@ -92,7 +92,7 @@ test('a sealed hand opens only for its own seat, game and move', async () => {
 
 test('moves and names from other devices are cleaned', () => {
   assert.deepEqual(cleanAction({ type: 'play', card: 5, player: 3, extra: 'x' }), { type: 'play', card: 5 });
-  assert.equal(cleanAction({ type: 'play', card: 52 }), null);
+  assert.equal(cleanAction({ type: 'play', card: 104 }), null);
   assert.equal(cleanAction({ type: 'play', card: '5' }), null);
   assert.deepEqual(cleanAction({ type: 'recall', card: null }), { type: 'recall', card: null });
   assert.equal(cleanAction({ type: 'chooseTrump', suit: 4 }), null);

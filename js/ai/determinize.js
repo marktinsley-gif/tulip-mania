@@ -19,7 +19,8 @@ import { nextInt, shuffle } from '../engine/rng.js';
  * @param {number} me
  */
 export function hiddenCards(view, me) {
-  const visible = new Uint8Array(52);
+  const total = 52 * (view.rules.decks ?? 1);
+  const visible = new Uint8Array(total);
   const mark = (c) => (visible[c] = 1);
   view.players.forEach((p, i) => {
     if (i === me && p.hand) p.hand.forEach(mark);
@@ -29,13 +30,13 @@ export function hiddenCards(view, me) {
   view.market.faceUp.forEach(mark);
   if (view.trick && !view.resolution && view.phase !== 'over') view.trick.plays.forEach((pl) => mark(pl.card));
 
-  const startPool = new Uint8Array(52);
+  const startPool = new Uint8Array(total);
   view.startingPool.forEach((c) => (startPool[c] = 1));
 
   const knownInHand = view.players.map(() => []);
   const unknownStart = [];
   const marketDeck = [];
-  for (let c = 0; c < 52; c++) {
+  for (let c = 0; c < total; c++) {
     if (visible[c]) continue;
     const owner = view.knowledge.owner[c];
     if (owner >= 0 && owner !== me) knownInHand[owner].push(c);

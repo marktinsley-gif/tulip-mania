@@ -8,8 +8,9 @@ import { RELEASE } from './edition.js';
 
 export function rulesHtml(rules) {
   const n = rules.startingDeckSize;
-  const marketCount = 52 - 4 * n;
-  const top = 1 + n;
+  const decks = rules.decks ?? 1;
+  const marketCount = 52 * decks - 4 * n;
+  const top = 1 + n / decks;
   const trump =
     rules.startingTrump === 'random'
       ? 'A random suit starts as trumps.'
@@ -20,7 +21,7 @@ export function rulesHtml(rules) {
   <p><b>Holland, 1637.</b> You are a speculator in the great tulip craze. Your cards are your bulbs. Each trick is a trading day: win days in a row to ride the boom, buy better bulbs, and let weak ones rot, ${rules.endCondition === 'targetScore' ? `until someone's fortune reaches ${targetScore(rules)} points and the bubble bursts` : 'until the market runs dry and the bubble bursts'}.</p>
 
   <h3>What you need</h3>
-  <p>A standard 52-card deck and 4 players. Aces are high. Suits rank, lowest first: clubs, diamonds, hearts, spades. That order only breaks ties.</p>
+  <p>${decks === 2 ? 'Two standard 52-card decks shuffled together, so every card appears twice,' : 'A standard 52-card deck'} and 4 players. Aces are high. Suits rank, lowest first: clubs, diamonds, hearts, spades. That order only breaks ties.</p>
 
   <h3>Setting up</h3>
   <ul>
@@ -32,7 +33,7 @@ export function rulesHtml(rules) {
   <h3>A trading day</h3>
   <ul>
     <li>The leader plays any card. Going clockwise, everyone plays one card.${rules.mustFollowSuit ? ' You must follow the suit led if you can.' : ' You may play any card.'}</li>
-    <li>Rank the four cards. Trumps beat the suit led, which beats every other suit. Within each group the higher rank wins. Two off-suit cards of the same rank are split by suit order.</li>
+    <li>Rank the four cards. Trumps beat the suit led, which beats every other suit. Within each group the higher rank wins. Two off-suit cards of the same rank are split by suit order.${decks === 2 ? ' When two identical cards meet, the one played first ranks higher.' : ''}</li>
     <li>Everyone gets a reward for their place, settled in order from 1st to 4th:</li>
   </ul>
   ${placeTableHtml(rules)}

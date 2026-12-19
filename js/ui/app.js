@@ -156,7 +156,9 @@ function renderHome() {
           ${opt('any', 'Any market card', r.rescueChoice)}${opt('lowest', 'The cheapest market card', r.rescueChoice)}
         </select></div>
         <div class="field"><label for="deck-size">Starting deck</label><select id="deck-size">
-          ${[4, 5, 6, 7, 8].map((n) => opt(n, `${n} cards each (2 to ${n + 1}), market of ${52 - 4 * n}`, r.startingDeckSize)).join('')}
+          ${[[1, 4], [1, 5], [1, 6], [1, 7], [1, 8], [2, 8], [2, 10], [2, 12]]
+            .map(([d, n]) => opt(`${d}-${n}`, `${n} cards each (2 to ${1 + n / d}${d === 2 ? ', two of each' : ''}), market of ${52 * d - 4 * n}${d === 2 ? ', 2 decks' : ''}`, `${r.decks ?? 1}-${r.startingDeckSize}`))
+            .join('')}
         </select></div>
         <label class="check"><input type="checkbox" id="follow"${r.mustFollowSuit ? ' checked' : ''}><span>Players must follow suit</span></label>
       </div>`}
@@ -255,7 +257,8 @@ function readForm() {
       rotting: /** @type {any} */ (val('rotting')),
       gameLength: /** @type {any} */ (val('game-length')),
       endCondition: /** @type {any} */ (val('end-rule')),
-      startingDeckSize: Number(val('deck-size')),
+      decks: /** @type {any} */ (Number(val('deck-size').split('-')[0])),
+      startingDeckSize: Number(val('deck-size').split('-')[1]),
       mustFollowSuit: checked('follow'),
     }),
     table: { speed: /** @type {any} */ (val('speed')), pauseAfterDay: checked('pause'), openHands: checked('open-hands') },

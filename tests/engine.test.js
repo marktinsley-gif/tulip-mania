@@ -11,6 +11,7 @@ import {
   IllegalActionError,
   legalActions,
   legalPlays,
+  rankPlays,
   scorePosition,
   viewFor,
 } from '../js/engine/game.js';
@@ -519,4 +520,42 @@ test('buyTies "higher": tied players count as the better place', () => {
   const evenUp = { ...even, rules: { ...even.rules, buyTies: 'higher' } };
   assert.deepEqual([0, 1, 2, 3].map((p) => buyChoiceCount(evenUp, p)), [4, 4, 4, 4]);
   assert.deepEqual([0, 1, 2, 3].map((p) => buyChoiceCount(even, p)), [1, 1, 1, 1]);
+});
+
+test('two decks: every card is tracked, and every game ends', () => {
+  const rng = createRng(77);
+  for (let g = 0; g < 120; g++) {
+    const rules = {
+      decks: /** @type {const} */ (2),
+      startingDeckSize: [8, 10, 12][g % 3],
+      endCondition: /** @type {const} */ (g % 4 === 0 ? 'deckEmpty' : 'targetScore'),
+      rotting: /** @type {const} */ (g % 4 === 0 ? 'forced' : 'optional'),
+      gameLength: /** @type {const} */ (['short', 'medium', 'long'][g % 3]),
+    };
+    const s = createGame({ players: fourPlayers(), seed: `two-${g}`, rules });
+    assert.equal(s.players[0].hand.length, rules.startingDeckSize);
+    assert.equal(s.market.faceUp.length + s.market.deck.length, 104 - 4 * rules.startingDeckSize);
+    let steps = 0;
+    while (s.phase !== 'over') {
+      const acts = legalActions(s);
+      applyActionInPlace(s, acts[nextInt(rng, acts.length)]);
+      checkInvariants(s);
+      if (++steps > 20000) throw new Error('game did not end');
+    }
+  }
+});
+
+test('two decks: when identical cards meet, the one played first ranks higher', () => {
+  const twin = 52 + c('9H');
+  assert.equal(suitOf(twin), suitOf(c('9H')));
+  assert.equal(rankOf(twin), 9);
+  const plays = [{ player: 0, card: c('2H') }, { player: 1, card: twin }, { player: 2, card: c('9H') }, { player: 3, card: c('3H') }];
+  const ranked = rankPlays(plays, 2, 0);
+  assert.deepEqual(ranked.map((p) => p.player), [1, 2, 3, 0]);
+  const swapped = rankPlays([plays[0], plays[2], plays[1], plays[3]], 2, 0);
+  assert.deepEqual(swapped.map((p) => p.player), [2, 1, 3, 0]);
+});
+
+test('two decks: starting decks must take whole ranks', () => {
+  assert.throws(() => createGame({ players: fourPlayers(), seed: 1, rules: { decks: 2, startingDeckSize: 9 } }), /even/);
 });
