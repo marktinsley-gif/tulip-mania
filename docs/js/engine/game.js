@@ -176,13 +176,16 @@ export function rankPlays(plays, ledSuit, trump) {
 }
 
 /**
- * A player's position in the overall scores, where ties count as the worse
- * position: 1 + the number of other players with at least as many points.
+ * A player's position in the overall scores. With buyTies 'lower' (the default)
+ * ties count as the worse position: 1 + the number of other players with at least
+ * as many points. With 'higher' they count as the better one: 1 + the number of
+ * players with more points.
  */
 export function scorePosition(state, player) {
   const mine = state.players[player].score;
-  let pos = 0;
-  for (const q of state.players) if (q.score >= mine) pos++;
+  const higher = state.rules.buyTies === 'higher';
+  let pos = higher ? 1 : 0;
+  for (const q of state.players) if (higher ? q.score > mine : q.score >= mine) pos++;
   return pos;
 }
 

@@ -43,7 +43,7 @@ export function rulesHtml(rules) {
   </ul>
 
   <h3>Buying from the market</h3>
-  <p>Your place in the overall scores sets how much of the market you may choose from: the leader may take any of the ${rules.marketSize} cards, 2nd place the cheapest ${rules.marketSize - 1}, 3rd the cheapest ${rules.marketSize - 2}, and 4th only the cheapest. Tied players count as the lower place. With scores of 4, 2, 2 and 0, both players on 2 count as 3rd. A new card from the market deck fills the gap. When you come 3rd you must buy.${rules.endCondition === 'targetScore' ? ' Once the market deck is empty, the gaps stay empty; when every market card is gone, 3rd place gets nothing.' : ''}</p>
+  <p>Your place in the overall scores sets how much of the market you may choose from: the leader may take any of the ${rules.marketSize} cards, 2nd place the cheapest ${rules.marketSize - 1}, 3rd the cheapest ${rules.marketSize - 2}, and 4th only the cheapest. ${rules.buyTies === 'higher' ? 'Tied players count as the higher place. With scores of 4, 2, 2 and 0, both players on 2 count as 2nd, and at the start everyone counts as the leader.' : 'Tied players count as the lower place. With scores of 4, 2, 2 and 0, both players on 2 count as 3rd.'} A new card from the market deck fills the gap. When you come 3rd you must buy.${rules.endCondition === 'targetScore' ? ' Once the market deck is empty, the gaps stay empty; when every market card is gone, 3rd place gets nothing.' : ''}</p>
 
   <h3>The crash</h3>
   ${

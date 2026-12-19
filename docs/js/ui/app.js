@@ -21,7 +21,7 @@ const SAVE_KEY = RELEASE ? 'tulip-mania/release/save/v1' : 'tulip-mania/save/v1'
 const PREFS_KEY = RELEASE ? 'tulip-mania/release/prefs/v1' : 'tulip-mania/prefs/v1';
 
 // Bumped when the playtest's default rules change, so saved choices start from the new defaults.
-const RULES_VERSION = 2;
+const RULES_VERSION = 3;
 
 const DEFAULT_PREFS = {
   rulesVersion: RULES_VERSION,
@@ -149,6 +149,9 @@ function renderHome() {
           ${opt('targetScore', 'When someone reaches the target score', r.endCondition)}${opt('deckEmpty', 'When a player runs out of cards', r.endCondition)}${opt('marketEmpty', 'When the market deck runs out', r.endCondition)}
         </select></div>
         ${lengthFieldHtml(r)}
+        <div class="field"><label for="buyties">Tied on points when buying</label><select id="buyties">
+          ${opt('lower', 'Count as the lower place', r.buyTies)}${opt('higher', 'Count as the higher place', r.buyTies)}
+        </select></div>
         <div class="field" id="rescue-row"${r.rotting === 'forced' ? '' : ' hidden'}><label for="rescue">When your last card rots, take</label><select id="rescue">
           ${opt('any', 'Any market card', r.rescueChoice)}${opt('lowest', 'The cheapest market card', r.rescueChoice)}
         </select></div>
@@ -248,6 +251,7 @@ function readForm() {
       suitPowers: /** @type {any} */ (val('suit-powers')),
       startingTrump: trump === 'random' || trump === 'none' ? trump : Number(trump),
       rescueChoice: /** @type {any} */ (val('rescue')),
+      buyTies: /** @type {any} */ (val('buyties')),
       rotting: /** @type {any} */ (val('rotting')),
       gameLength: /** @type {any} */ (val('game-length')),
       endCondition: /** @type {any} */ (val('end-rule')),

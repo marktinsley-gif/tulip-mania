@@ -507,3 +507,16 @@ test('rules: the run-out ending needs forced rotting', () => {
   assert.doesNotThrow(() => normalizeRules({ rotting: 'optional', endCondition: 'marketEmpty' }));
   assert.equal(normalizeRules().endCondition, 'targetScore');
 });
+
+test('buyTies "higher": tied players count as the better place', () => {
+  const base = { hands: ['9H 2C', '5D 3C', '4D 4C', '3H 5C'], market: '8C 9C 10C JC', deck: 'QC KC', trump: 0 };
+  const s0 = scenario({ ...base, scores: [4, 3, 3, 1] });
+  const up = { ...s0, rules: { ...s0.rules, buyTies: 'higher' } };
+  assert.deepEqual([0, 1, 2, 3].map((p) => scorePosition(up, p)), [1, 2, 2, 4]);
+  assert.deepEqual([0, 1, 2, 3].map((p) => buyChoiceCount(up, p)), [4, 3, 3, 1]);
+  assert.deepEqual([0, 1, 2, 3].map((p) => buyChoiceCount(s0, p)), [4, 2, 2, 1]);
+  const even = scenario({ ...base, scores: [0, 0, 0, 0] });
+  const evenUp = { ...even, rules: { ...even.rules, buyTies: 'higher' } };
+  assert.deepEqual([0, 1, 2, 3].map((p) => buyChoiceCount(evenUp, p)), [4, 4, 4, 4]);
+  assert.deepEqual([0, 1, 2, 3].map((p) => buyChoiceCount(even, p)), [1, 1, 1, 1]);
+});

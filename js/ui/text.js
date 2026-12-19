@@ -220,7 +220,7 @@ function secondSuit(state) {
 function tiedText(state, you) {
   const mine = state.players[you].score;
   const tied = state.players.filter((p, i) => i !== you && p.score === mine).length;
-  return tied ? ' (ties count as the lower place)' : '';
+  return tied ? ` (ties count as the ${state.rules.buyTies === 'higher' ? 'higher' : 'lower'} place)` : '';
 }
 
 /** The power a card would trigger if it came 2nd, for card tooltips. */

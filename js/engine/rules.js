@@ -39,6 +39,8 @@ export const PLAYER_COUNT = 4;
  * @property {'forced' | 'optional'} rotting Whether last place's card must rot.
  *   'optional': last place chooses whether their card rots, but can never rot their
  *   final card, so nobody runs out of cards and there is no fresh start.
+ * @property {'lower' | 'higher'} buyTies Where players tied on points stand when buying:
+ *   'lower' counts a tie as the worse place, 'higher' as the better place.
  * @property {'short' | 'medium' | 'long'} gameLength The target score, for the 'targetScore' ending.
  * @property {'targetScore' | 'deckEmpty' | 'marketEmpty'} endCondition When the game ends.
  *   'targetScore': the game ends after the day in which anyone reaches the target score.
@@ -68,6 +70,7 @@ export const FRIENDS_RULES = Object.freeze({
   recallOptional: true,
   rescueChoice: 'any',
   rotting: 'forced',
+  buyTies: 'lower',
   gameLength: 'medium',
   endCondition: 'deckEmpty',
 });
@@ -79,6 +82,7 @@ export const FRIENDS_RULES = Object.freeze({
 export const DEFAULT_RULES = Object.freeze({
   ...FRIENDS_RULES,
   rotting: 'optional',
+  buyTies: 'higher',
   endCondition: 'targetScore',
 });
 
@@ -115,6 +119,7 @@ export function normalizeRules(partial = {}) {
   if (typeof r.recallOptional !== 'boolean') fail('recallOptional must be true or false');
   if (r.rescueChoice !== 'any' && r.rescueChoice !== 'lowest') fail('rescue choice must be "any" or "lowest"');
   if (r.rotting !== 'forced' && r.rotting !== 'optional') fail('rotting must be "forced" or "optional"');
+  if (r.buyTies !== 'lower' && r.buyTies !== 'higher') fail('buyTies must be "lower" or "higher"');
   if (!(r.gameLength in TARGET_SCORES)) fail('game length must be "short", "medium" or "long"');
   if (!['targetScore', 'deckEmpty', 'marketEmpty'].includes(r.endCondition)) fail('end condition must be "targetScore", "deckEmpty" or "marketEmpty"');
   // With optional rotting nobody can run out of cards, so that ending could never come.
