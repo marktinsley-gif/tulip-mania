@@ -1,0 +1,13 @@
+{
+  "name": "tulip-mania",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tulip Mania (Project Narmer): a trick-taking deck-building card game for 4 players, with computer opponents.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "typecheck": "tsc -p jsconfig.json",
+    "simulate": "node tools/simulate.js",
+    "serve": "http-server -p 8080 -c-1 ."
+  }
+}
