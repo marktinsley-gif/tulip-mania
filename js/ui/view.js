@@ -182,7 +182,9 @@ const PLACE_REWARD = (s, place, card) => {
 /** The trick in the middle of the table: the day being played, or the finished one being shown. */
 export function trickHtml(ctl) {
   const s = ctl.visibleState;
-  const showFinished = (ctl.held !== null || s.resolution || s.phase === 'over') && s.lastTrick;
+  // A finished day stays on the table only while its rewards and choices are being settled:
+  // once everyone has chosen, the middle is cleared for the next lead.
+  const showFinished = (s.resolution || s.phase === 'over') && s.lastTrick;
   const t = showFinished ? s.lastTrick : s.trick;
   const plays = t ? t.plays : [];
   const ledSuit = t?.ledSuit ?? null;

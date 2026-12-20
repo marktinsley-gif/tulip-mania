@@ -52,6 +52,7 @@ export class GameController {
     this.timer = null;
     this.resultsShown = false;
     this.trumpFlashUntil = 0; // the table highlights a change of trumps until this time
+    this.followFlashUntil = 0; // the table announces that following suit is now required until this time
     /** Remote seats whose person has gone; a computer plays for them meanwhile. */
     this.away = new Set();
     /** Fixed timings instead of the speed setting (for tests). */
@@ -159,7 +160,12 @@ export class GameController {
   apply(action) {
     const before = this.state.trickNumber;
     const trumpBefore = this.state.trump;
+    const logBefore = this.state.log.length;
     this.state = applyAction(this.state, action);
+    if (this.state.log.slice(logBefore).some((e) => e.type === 'followStart')) {
+      this.followFlashUntil = Date.now() + TRUMP_FLASH_MS;
+      setTimeout(() => !this.stopped && this.onChange(), TRUMP_FLASH_MS + 50);
+    }
     if (this.state.trump !== trumpBefore) {
       this.trumpFlashUntil = Date.now() + TRUMP_FLASH_MS;
       setTimeout(() => !this.stopped && this.onChange(), TRUMP_FLASH_MS + 50);

@@ -82,6 +82,8 @@ export function createGame({ players, rules: partialRules, seed }) {
     marketExhausted: false,
     // Set once the market deck has run out (so it is announced only once).
     marketDeckEmpty: false,
+    // Set once following suit has become required under the 'followFrom' rule (announced once).
+    followStarted: false,
     // Public knowledge that every player could work out by watching:
     // the owner of each card once it has been seen (-1 = not yet seen), and
     // each player's known void suits since their hand was last refilled.
@@ -298,6 +300,10 @@ function validateAction(state, action) {
 }
 
 function startTrick(state, leader) {
+  if (!state.rules.mustFollowSuit && (state.rules.followFrom ?? 0) > 0 && !state.followStarted && followRequired(state)) {
+    state.followStarted = true;
+    log(state, { type: 'followStart', points: state.rules.followFrom });
+  }
   state.trickNumber++;
   state.trick = { number: state.trickNumber, leader, ledSuit: null, plays: [] };
   if (handCount(state.players[leader]) === 0) throw new Error('Engine error: the leader has no cards');

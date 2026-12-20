@@ -605,3 +605,12 @@ test('target score: the game ends at once, with no more choices that day', () =>
   assert.equal(s.players[3].stats.bought + s.players[2].stats.bought, 0);
   checkInvariants(s);
 });
+
+test('followFrom: the change is announced once, before the next day starts', () => {
+  const s0 = scenario({ hands: ['9H 2C 7D', '5D 3C 8D', '4D 4C 9D', '3S 5C 10D'], market: '8C 9C 10C JC', deck: 'QC KC', trump: 0, scores: [9, 0, 0, 0], rules: { mustFollowSuit: false, followFrom: 10, rotting: 'optional', endCondition: 'targetScore' } });
+  let s = settle(playTrick(applyAction, s0, ['9H', '5D', '4D', '3S']));
+  const i = s.log.findIndex((e) => e.type === 'followStart');
+  assert.ok(i >= 0);
+  assert.equal(s.log[i + 1].type, 'trickStart');
+  assert.equal(s.log.filter((e) => e.type === 'followStart').length, 1);
+});

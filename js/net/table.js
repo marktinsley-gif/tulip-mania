@@ -439,6 +439,7 @@ export class GuestTable {
     this.held = null;
     this.away = new Set();
     this.trumpFlashUntil = 0;
+    this.followFlashUntil = 0;
     this.resultsShown = false;
     this.sent = null; // the move number of a move sent and not yet taken
     this.rejected = null;
@@ -544,7 +545,12 @@ export class GuestTable {
     } else if (this.view) {
       return; // wait for the update that carries this device's hand
     }
+    const followSeen = this.knownLog.some((e) => e?.type === 'followStart');
     if (game.log) mergeLog(this.knownLog, game.log.from, game.log.lines);
+    if (this.view && !followSeen && this.knownLog.some((e) => e?.type === 'followStart')) {
+      this.followFlashUntil = Date.now() + TRUMP_FLASH_MS;
+      setTimeout(() => !this.closed && this.onChange(), TRUMP_FLASH_MS + 50);
+    }
     const pub = unpackPublic(game.v, this.seats);
     const view = guestView(pub, seat, hand, this.knownLog);
     if (this.view && view.trump !== this.view.trump) {

@@ -587,7 +587,11 @@ function renderGame() {
   patch('hdr', headerHtml(ctl));
   patch('netbar', netbarHtml());
   const flashing = ctl.trumpFlashUntil > Date.now();
-  patch('banner', flashing ? trumpBannerHtml(ctl) : '');
+  // Shown for a few seconds, and until the first card of the day it applies to is played.
+  const log = ctl.visibleState.log ?? [];
+  const at = log.findLastIndex((e) => e?.type === 'followStart');
+  const following = (ctl.followFlashUntil ?? 0) > Date.now() || (at >= 0 && !log.slice(at).some((e) => e?.type === 'play'));
+  patch('banner', (following ? followBannerHtml() : '') + (flashing ? trumpBannerHtml(ctl) : ''));
   const seats = [0, 1, 2, 3].filter((seat) => seat !== ctl.you);
   document.getElementById('table').classList.toggle('with-you', ctl.you !== null);
   patch('table', seats.map((seat) => seatHtml(ctl, seat)).join('') + `<div class="trickzone">${trickHtml(ctl)}</div>`);
@@ -603,6 +607,11 @@ function renderGame() {
     ctl.resultsShown = true;
     setTimeout(showResults, 900);
   }
+}
+
+function followBannerHtml() {
+  const pts = ctl.visibleState.rules.followFrom;
+  return `<div class="trumpnews follownews" role="status"><b>${esc(`Someone has ${pts} points: you must now follow suit`)}</b></div>`;
 }
 
 function trumpBannerHtml(c) {

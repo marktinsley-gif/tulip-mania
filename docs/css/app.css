@@ -645,6 +645,12 @@ button.card:disabled {
   font-size: 20px;
   animation: deal 0.3s ease-out;
 }
+.follownews {
+  background: var(--tulip, #c8324b);
+  color: #fff;
+  font-size: 17px;
+  text-align: center;
+}
 .trumpnews .tmark {
   --cw: 52px;
   box-shadow: none;

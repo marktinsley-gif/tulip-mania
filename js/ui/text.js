@@ -110,6 +110,8 @@ export function describeEvent(e, state, you) {
       return { kind: 'buy', text: `${W(e.player)} came 3rd, but the market is empty.` };
     case 'reshuffle':
       return { kind: 'info', text: `${W(e.player)} gathered ${e.count} bulb${e.count === 1 ? '' : 's'} into a new hand.` };
+    case 'followStart':
+      return { kind: 'power', text: `Someone has ${e.points} points: from now on, everyone must follow suit if they can.` };
     case 'marketEmpty':
       return { kind: 'crash', text: 'The market deck is empty. The crash comes at the end of this day.' };
     case 'marketDeckEmpty':
