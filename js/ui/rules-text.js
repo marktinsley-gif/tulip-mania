@@ -2,7 +2,7 @@
 // game being played, variants included.
 
 import { SUIT_NAMES } from '../engine/cards.js';
-import { startingRankText, targetScore } from '../engine/rules.js';
+import { POWERS, powerForSuit, startingRankText, targetScore } from '../engine/rules.js';
 import { esc, placeTableHtml } from './view.js';
 import { RELEASE } from './edition.js';
 
@@ -60,7 +60,7 @@ export function rulesHtml(rules) {
   <ul>
     <li>The starting trump is a random suit, and the first leader is a random player.</li>
     <li>Rewards are settled from 1st to 4th, so points scored by 1st and 2nd place count when working out what 3rd place may buy.</li>
-    <li>Coming 3rd always buys a card while there are any. Replanting (the hearts power) is optional, and you may replant the card you just played.</li>
+    <li>Coming 3rd always buys a card while there are any. Replanting (the ${SUIT_NAMES[[0, 1, 2, 3].find((x) => powerForSuit(rules, x) === POWERS.RECALL)]} power) is optional, and you may replant the card you just played.</li>
     <li>Choosing trumps may keep the current suit.</li>
     ${rules.rotting === 'optional' ? '<li>4th place decides whether their card rots after 3rd place has bought.</li>' : `<li>A fresh start after your last card rots may take ${rules.rescueChoice === 'any' ? 'any market card' : 'only the cheapest market card'}.</li>`}
     ${rules.endCondition === 'deckEmpty' ? '<li>While the market deck is empty but some market cards are left, 3rd place still buys from those.</li>' : ''}

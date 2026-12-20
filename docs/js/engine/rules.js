@@ -19,6 +19,8 @@ export const POWERS = Object.freeze({
 export const POWER_PRESETS = Object.freeze({
   original: Object.freeze([POWERS.TRUMPS, POWERS.BANK, POWERS.RECALL, POWERS.LEAD]),
   swapped: Object.freeze([POWERS.LEAD, POWERS.BANK, POWERS.RECALL, POWERS.TRUMPS]),
+  // Mark, 12-20: hearts win hearts and minds (lead next); spades dig up a bulb (replant).
+  heartsLead: Object.freeze([POWERS.TRUMPS, POWERS.BANK, POWERS.LEAD, POWERS.RECALL]),
 });
 
 export const PLAYER_COUNT = 4;
@@ -31,7 +33,7 @@ export const PLAYER_COUNT = 4;
  * @property {1 | 2} decks How many 52-card decks are used. With two, every card appears twice;
  *   when identical cards meet in a trick, the one played first beats the other.
  * @property {number} marketSize Face-up market cards (4).
- * @property {'original' | 'swapped'} suitPowers Which power each suit gives 2nd place.
+ * @property {'original' | 'swapped' | 'heartsLead'} suitPowers Which power each suit gives 2nd place.
  * @property {'random' | 'none' | number} startingTrump A random suit, no trumps, or a fixed suit (0..3).
  * @property {'random' | number} firstLeader A random player, or a fixed seat.
  * @property {boolean} mustFollowSuit Players must follow the led suit when they can.
@@ -93,6 +95,7 @@ export const DEFAULT_RULES = Object.freeze({
   ...FRIENDS_RULES,
   rotting: 'optional',
   buyTies: 'higher',
+  suitPowers: 'heartsLead',
   mustFollowSuit: false,
   followFrom: 10,
   endCondition: 'targetScore',

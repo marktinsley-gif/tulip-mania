@@ -21,7 +21,7 @@ const SAVE_KEY = RELEASE ? 'tulip-mania/release/save/v1' : 'tulip-mania/save/v1'
 const PREFS_KEY = RELEASE ? 'tulip-mania/release/prefs/v1' : 'tulip-mania/prefs/v1';
 
 // Bumped when the playtest's default rules change, so saved choices start from the new defaults.
-const RULES_VERSION = 5;
+const RULES_VERSION = 6;
 
 const DEFAULT_PREFS = {
   rulesVersion: RULES_VERSION,
@@ -135,7 +135,8 @@ function renderHome() {
       </div>` : `<div class="box">
         <h2>Rules to test</h2>
         <div class="field"><label for="suit-powers">2nd-place powers</label><select id="suit-powers">
-          ${opt('original', 'Clubs choose trumps, spades lead next', r.suitPowers)}
+          ${opt('heartsLead', 'Clubs choose trumps, hearts lead next, spades replant', r.suitPowers)}
+          ${opt('original', 'Clubs choose trumps, hearts replant, spades lead next', r.suitPowers)}
           ${opt('swapped', 'Clubs lead next, spades choose trumps', r.suitPowers)}
         </select></div>
         <div class="field"><label for="start-trump">Starting trumps</label><select id="start-trump">
