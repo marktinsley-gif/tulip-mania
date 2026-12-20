@@ -374,6 +374,8 @@ function runResolution(state) {
         w.score += w.streak;
         log(state, { type: 'score', player: winner, points: w.streak, streak: w.streak, total: w.score });
         r.step = 'power';
+        // The game ends the moment someone reaches the target: no more rewards or choices that day.
+        if (endIfTargetReached(state)) return;
         break;
       }
       case 'power': {
@@ -385,6 +387,7 @@ function runResolution(state) {
         if (power === POWERS.BANK) {
           state.players[p].score += state.rules.bankPoints;
           log(state, { type: 'bank', player: p, points: state.rules.bankPoints, total: state.players[p].score });
+          if (endIfTargetReached(state)) return;
         } else if (power === POWERS.LEAD) {
           r.nextLeader = p;
           log(state, { type: 'lead', player: p });
@@ -479,6 +482,15 @@ function runResolution(state) {
         throw new Error(`Engine error: unknown resolution step ${r.step}`);
     }
   }
+}
+
+/** Under the target-score ending, end the game at once when anyone has reached the target. */
+function endIfTargetReached(state) {
+  if (state.rules.endCondition !== 'targetScore') return false;
+  if (!state.players.some((pl) => pl.score >= targetScore(state.rules))) return false;
+  state.resolution = null;
+  finishGame(state, 'target');
+  return true;
 }
 
 /** Last place's choice, under optional rotting. */

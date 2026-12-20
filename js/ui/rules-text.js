@@ -49,7 +49,7 @@ export function rulesHtml(rules) {
   <h3>The crash</h3>
   ${
     rules.endCondition === 'targetScore'
-      ? `<p>The game ends after the day in which anyone reaches <b>${targetScore(rules)} points</b>. The highest score wins, and equal top scores share the win.</p>`
+      ? `<p>The game ends the moment anyone reaches <b>${targetScore(rules)} points</b>: the rest of that day's rewards and choices are skipped. The highest score wins, and equal top scores share the win.</p>`
       : rules.endCondition === 'deckEmpty'
       ? `<p>When the market deck runs out, bought cards are no longer replaced, so the market shrinks. Once every market card has been sold, 3rd place's card rots too, just like 4th place's. While market cards remain, a player whose last card rots still takes a fresh start; after that, nothing can save them. The game ends after the day in which any player runs out of cards. The highest score wins, and equal top scores share the win: running out does not lose you the game.</p>`
       : `<p>When a bulb is bought and the market deck is empty, the game ends after that day. The highest score wins, and equal top scores share the win.</p>`

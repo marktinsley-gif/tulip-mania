@@ -49,7 +49,8 @@ export const PLAYER_COUNT = 4;
  *   'lower' counts a tie as the worse place, 'higher' as the better place.
  * @property {'short' | 'medium' | 'long'} gameLength The target score, for the 'targetScore' ending.
  * @property {'targetScore' | 'deckEmpty' | 'marketEmpty'} endCondition When the game ends.
- *   'targetScore': the game ends after the day in which anyone reaches the target score.
+ *   'targetScore': the game ends the moment anyone reaches the target score (the rest of
+ *   that day's rewards are skipped).
  *   When the market runs dry, 3rd place gets nothing.
  *   'deckEmpty': play on after the market deck runs out; once no market cards are left at all,
  *   3rd place's card rots too; the game ends after the day in which any player runs out of cards.

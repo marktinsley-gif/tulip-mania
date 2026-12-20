@@ -596,3 +596,12 @@ test('random games with followFrom and trumpsNeedVoid end with every card tracke
     }
   }
 });
+
+test('target score: the game ends at once, with no more choices that day', () => {
+  const s0 = scenario({ hands: ['9H 2C', '5D 3C', '4D 4C', '3S 5C'], market: '8C 9C 10C JC', deck: 'QC', trump: 0, scores: [14, 0, 0, 0], rules: NEW_RULES });
+  const s = playTrick(applyAction, s0, ['9H', '5D', '4D', '3S']);
+  assert.equal(s.phase, 'over');
+  assert.equal(s.pending, null);
+  assert.equal(s.players[3].stats.bought + s.players[2].stats.bought, 0);
+  checkInvariants(s);
+});
