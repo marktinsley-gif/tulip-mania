@@ -2,7 +2,7 @@
 // Pure functions, so they can be tested without a browser.
 
 import { cardLabel, suitOf, SUIT_NAMES, SUIT_SINGULAR, SUIT_SYMBOLS } from '../engine/cards.js';
-import { buyChoiceCount, scorePosition } from '../engine/game.js';
+import { buyChoiceCount, followRequired, scorePosition } from '../engine/game.js';
 import { POWERS, powerForSuit, powerTitle, targetScore } from '../engine/rules.js';
 
 export const ORDINALS = ['1st', '2nd', '3rd', '4th'];
@@ -180,7 +180,11 @@ export function promptFor(state, you) {
       const led = state.trick.ledSuit;
       if (led === null) return { title: 'Your lead', detail: 'Play any card to open the day.' };
       const canFollow = state.players[you].hand.some((c) => suitOf(c) === led);
-      if (canFollow && state.rules.mustFollowSuit) return { title: 'Your turn', detail: `Follow ${SUIT_NAMES[led]}.` };
+      if (canFollow && followRequired(state)) return { title: 'Your turn', detail: `Follow ${SUIT_NAMES[led]}.` };
+      if (canFollow) {
+        const warn = state.rules.trumpsNeedVoid && state.trump !== null && led !== state.trump ? ` A trump only wins if you have no ${SUIT_NAMES[led]}.` : '';
+        return { title: 'Your turn', detail: `Play any card.${warn}` };
+      }
       return { title: 'Your turn', detail: `You have no ${SUIT_NAMES[led]}, so you may play any card.` };
     }
     case 'chooseTrump':

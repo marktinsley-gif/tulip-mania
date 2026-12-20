@@ -129,7 +129,7 @@ function renderHome() {
       </div>
       ${RELEASE ? `<div class="box">
         <h2>How a day works</h2>
-        <p style="margin:0 0 8px">Everyone plays one card${prefs.rules.mustFollowSuit ? ', following suit if they can' : ' (any card you like)'}, and every place gets something:</p>
+        <p style="margin:0 0 8px">Everyone plays one card${prefs.rules.mustFollowSuit ? ', following suit if they can' : prefs.rules.followFrom > 0 ? ` (any card you like until someone has ${prefs.rules.followFrom} points, then following suit if they can)` : ' (any card you like)'}, and every place gets something:</p>
         ${placeTableHtml(prefs.rules)}
         <p class="muted" style="margin:0">Your cards go to your own discard pile, and come back when your hand runs out. The first to reach the target score wins.</p>
       </div>` : `<div class="box">
@@ -160,7 +160,12 @@ function renderHome() {
             .map(([d, n]) => opt(`${d}-${n}`, `${n} cards each (2 to ${1 + n / d}${d === 2 ? ', two of each' : ''}), market of ${52 * d - 4 * n}${d === 2 ? ', 2 decks' : ''}`, `${r.decks ?? 1}-${r.startingDeckSize}`))
             .join('')}
         </select></div>
-        <label class="check"><input type="checkbox" id="follow"${r.mustFollowSuit ? ' checked' : ''}><span>Players must follow suit</span></label>
+        <div class="field"><label for="follow-rule">Following suit</label><select id="follow-rule">
+          ${opt('never', 'Never required', r.mustFollowSuit ? 'always' : r.followFrom > 0 ? String(r.followFrom) : 'never')}
+          ${[5, 10, 15, 20].map((n) => opt(String(n), `Required once anyone has ${n} points`, r.mustFollowSuit ? 'always' : String(r.followFrom))).join('')}
+          ${opt('always', 'Always required', r.mustFollowSuit ? 'always' : '')}
+        </select></div>
+        <label class="check"><input type="checkbox" id="trumps-void"${r.trumpsNeedVoid ? ' checked' : ''}><span>Trumps only win if you had none of the suit led</span></label>
       </div>`}
       ${
         RELEASE
@@ -259,7 +264,9 @@ function readForm() {
       endCondition: /** @type {any} */ (val('end-rule')),
       decks: /** @type {any} */ (Number(val('deck-size').split('-')[0])),
       startingDeckSize: Number(val('deck-size').split('-')[1]),
-      mustFollowSuit: checked('follow'),
+      mustFollowSuit: val('follow-rule') === 'always',
+      followFrom: ['always', 'never'].includes(val('follow-rule')) ? 0 : Number(val('follow-rule')),
+      trumpsNeedVoid: checked('trumps-void'),
     }),
     table: { speed: /** @type {any} */ (val('speed')), pauseAfterDay: checked('pause'), openHands: checked('open-hands') },
   };

@@ -35,6 +35,10 @@ export const PLAYER_COUNT = 4;
  * @property {'random' | 'none' | number} startingTrump A random suit, no trumps, or a fixed suit (0..3).
  * @property {'random' | number} firstLeader A random player, or a fixed seat.
  * @property {boolean} mustFollowSuit Players must follow the led suit when they can.
+ * @property {number} followFrom When mustFollowSuit is off: once any player has at least this
+ *   many points, players must follow suit for the rest of the game (0 = never).
+ * @property {boolean} trumpsNeedVoid A trump beats the led suit only if its player had none of
+ *   the led suit; otherwise it ranks as an ordinary off-suit card.
  * @property {number} bankPoints Points banked by the diamonds power.
  * @property {boolean} recallOptional 2nd place may decline the hearts power.
  * @property {'any' | 'lowest'} rescueChoice What a player whose last card rots may take (forced rotting only).
@@ -69,6 +73,8 @@ export const FRIENDS_RULES = Object.freeze({
   startingTrump: 'random',
   firstLeader: 'random',
   mustFollowSuit: true,
+  followFrom: 0,
+  trumpsNeedVoid: false,
   bankPoints: 1,
   recallOptional: true,
   rescueChoice: 'any',
@@ -122,6 +128,8 @@ export function normalizeRules(partial = {}) {
   const l = r.firstLeader;
   if (!(l === 'random' || (Number.isInteger(l) && l >= 0 && l < r.playerCount))) fail('first leader must be "random" or a seat');
   if (typeof r.mustFollowSuit !== 'boolean') fail('mustFollowSuit must be true or false');
+  if (!Number.isInteger(r.followFrom) || r.followFrom < 0 || r.followFrom > 60) fail('followFrom must be 0 to 60 points');
+  if (typeof r.trumpsNeedVoid !== 'boolean') fail('trumpsNeedVoid must be true or false');
   if (!Number.isInteger(r.bankPoints) || r.bankPoints < 0 || r.bankPoints > 5) fail('bank points must be 0 to 5');
   if (typeof r.recallOptional !== 'boolean') fail('recallOptional must be true or false');
   if (r.rescueChoice !== 'any' && r.rescueChoice !== 'lowest') fail('rescue choice must be "any" or "lowest"');

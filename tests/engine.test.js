@@ -559,3 +559,40 @@ test('two decks: when identical cards meet, the one played first ranks higher', 
 test('two decks: starting decks must take whole ranks', () => {
   assert.throws(() => createGame({ players: fourPlayers(), seed: 1, rules: { decks: 2, startingDeckSize: 9 } }), /even/);
 });
+
+test('followFrom: following suit becomes required once anyone reaches the threshold', () => {
+  const base = { hands: ['9H 2C', '5H 3C', '4D 4C', '3H 5C'], market: '8C 9C 10C JC', deck: 'QC KC', trump: 0 };
+  const rules = { mustFollowSuit: false, followFrom: 10 };
+  let s = scenario({ ...base, scores: [9, 0, 0, 0], rules });
+  s = applyAction(s, { type: 'play', player: 0, card: c('9H') });
+  assert.deepEqual(legalPlays(s, 1).sort(), cs('5H 3C').sort());
+  let t = scenario({ ...base, scores: [10, 0, 0, 0], rules });
+  t = applyAction(t, { type: 'play', player: 0, card: c('9H') });
+  assert.deepEqual(legalPlays(t, 1), cs('5H'));
+});
+
+test('trumpsNeedVoid: a trump from a hand holding the led suit is just an off-suit card', () => {
+  // Clubs are trumps. Hearts led; Ben could follow but trumps with 2C; Dee has no hearts and trumps with 3C.
+  const rules = { mustFollowSuit: false, trumpsNeedVoid: true };
+  const s0 = scenario({ hands: ['9H 6D', '2C 5H', '4D 7S', '3C 8S'], market: '8C 9C 10C JC', deck: 'QC KC', trump: 0, rules });
+  let s = applyAction(s0, { type: 'play', player: 0, card: c('9H') });
+  s = applyAction(s, { type: 'play', player: 1, card: c('2C') });
+  assert.equal(s.trick.plays[1].weak, true);
+  s = applyAction(s, { type: 'play', player: 2, card: c('4D') });
+  s = applyAction(s, { type: 'play', player: 3, card: c('3C') });
+  // Dee's trump wins, Ann's heart is 2nd, then the off-suit 4D, then Ben's weak 2C.
+  assert.deepEqual(s.lastTrick.placements, [3, 0, 2, 1]);
+});
+
+test('random games with followFrom and trumpsNeedVoid end with every card tracked', () => {
+  const rng = createRng(99);
+  for (let g = 0; g < 80; g++) {
+    const rules = { followFrom: [0, 5, 10, 15][g % 4], trumpsNeedVoid: g % 2 === 0, gameLength: /** @type {const} */ (['short', 'medium', 'long'][g % 3]) };
+    const s = createGame({ players: fourPlayers(), seed: `fv-${g}`, rules });
+    while (s.phase !== 'over') {
+      const acts = legalActions(s);
+      applyActionInPlace(s, acts[nextInt(rng, acts.length)]);
+      checkInvariants(s);
+    }
+  }
+});
