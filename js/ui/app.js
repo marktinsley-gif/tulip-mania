@@ -21,7 +21,7 @@ const SAVE_KEY = RELEASE ? 'tulip-mania/release/save/v1' : 'tulip-mania/save/v1'
 const PREFS_KEY = RELEASE ? 'tulip-mania/release/prefs/v1' : 'tulip-mania/prefs/v1';
 
 // Bumped when the playtest's default rules change, so saved choices start from the new defaults.
-const RULES_VERSION = 4;
+const RULES_VERSION = 5;
 
 const DEFAULT_PREFS = {
   rulesVersion: RULES_VERSION,

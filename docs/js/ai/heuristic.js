@@ -12,8 +12,8 @@
 // many more times, and nothing at the very end. That is what lets it decide
 // when coming last on purpose is worth it.
 
-import { rankOf, suitOf } from '../engine/cards.js';
-import { buyChoiceCount, deckSize, marketDeckCount, playStrength } from '../engine/game.js';
+import { orderKey, rankOf, suitOf } from '../engine/cards.js';
+import { buyChoiceCount, deckSize, followRequired, marketDeckCount, playStrength } from '../engine/game.js';
 import { nextFloat, nextInt } from '../engine/rng.js';
 import { POWERS, powerForSuit, targetScore } from '../engine/rules.js';
 
@@ -179,7 +179,13 @@ export function placeProbabilities(worlds, me, candidates, samples, rng) {
   const out = candidates.map(() => [0, 0, 0, 0]);
   const base = worlds[0];
   const trick = base.trick;
-  const played = trick.plays.map((p) => p.card);
+  const played = trick.plays;
+  const needVoid = base.rules.trumpsNeedVoid;
+  // How a card would rank if played from this hand (a trump from a hand holding the led suit may count as off-suit).
+  const strengthFrom = (card, hand, led) =>
+    needVoid && trump !== null && suitOf(card) === trump && led !== trump && hand.some((c) => c !== card && suitOf(c) === led)
+      ? orderKey(card)
+      : playStrength(card, led, trump);
   const later = [];
   for (let k = 1; k <= n - 1 - trick.plays.length; k++) later.push((me + k) % n);
   const trump = base.trump;
@@ -192,14 +198,14 @@ export function placeProbabilities(worlds, me, candidates, samples, rng) {
     for (let ci = 0; ci < candidates.length; ci++) {
       const card = candidates[ci];
       const led = trick.ledSuit ?? suitOf(card);
-      const mine = playStrength(card, led, trump);
+      const mine = trick.ledSuit === null ? playStrength(card, led, trump) : strengthFrom(card, w.players[me].hand, led);
       let better = 0;
-      for (const c of played) if (playStrength(c, led, trump) >= mine) better++;
+      for (const p of played) if ((p.weak ? orderKey(p.card) : playStrength(p.card, led, trump)) >= mine) better++;
       for (let k = 0; k < later.length; k++) {
         const hand = w.players[later[k]].hand;
         if (!hand.length) continue;
         let follow = 0;
-        if (w.rules.mustFollowSuit) for (const c of hand) if (suitOf(c) === led) follow++;
+        if (followRequired(w)) for (const c of hand) if (suitOf(c) === led) follow++;
         const pickFrom = follow > 0 ? follow : hand.length;
         let idx = Math.floor(draws[k] * pickFrom);
         let chosen = -1;
@@ -210,7 +216,7 @@ export function placeProbabilities(worlds, me, candidates, samples, rng) {
             break;
           }
         }
-        if (chosen >= 0 && playStrength(chosen, led, trump) > mine) better++;
+        if (chosen >= 0 && strengthFrom(chosen, hand, led) > mine) better++;
       }
       out[ci][Math.min(better, 3)]++;
     }

@@ -122,12 +122,20 @@ export function marketDeckCount(state) {
   return state.market.deck ? state.market.deck.length : state.market.deckCount;
 }
 
+/** True when players must follow the led suit if they can, now. */
+export function followRequired(state) {
+  const r = state.rules;
+  if (r.mustFollowSuit) return true;
+  const from = r.followFrom ?? 0;
+  return from > 0 && state.players.some((p) => p.score >= from);
+}
+
 /** Cards this player may legally play now (assumes it is their turn to play). */
 export function legalPlays(state, player) {
   const hand = state.players[player].hand;
   if (!hand) return [];
   const led = state.trick?.ledSuit;
-  if (led === null || led === undefined || !state.rules.mustFollowSuit) return [...hand];
+  if (led === null || led === undefined || !followRequired(state)) return [...hand];
   const follow = hand.filter((c) => suitOf(c) === led);
   return follow.length ? follow : [...hand];
 }
@@ -172,7 +180,8 @@ export function playStrength(card, ledSuit, trump) {
 
 /** The plays of a finished trick, best first. @param {Play[]} plays */
 export function rankPlays(plays, ledSuit, trump) {
-  return [...plays].sort((a, b) => playStrength(b.card, ledSuit, trump) - playStrength(a.card, ledSuit, trump));
+  const strength = (p) => (p.weak ? orderKey(p.card) : playStrength(p.card, ledSuit, trump));
+  return [...plays].sort((a, b) => strength(b) - strength(a));
 }
 
 /**
@@ -299,14 +308,22 @@ function startTrick(state, leader) {
 function doPlay(state, player, card) {
   const trick = state.trick;
   const pl = state.players[player];
+  // A trump played while holding the led suit counts as an ordinary card under trumpsNeedVoid.
+  const weak =
+    state.rules.trumpsNeedVoid &&
+    trick.ledSuit !== null &&
+    state.trump !== null &&
+    suitOf(card) === state.trump &&
+    trick.ledSuit !== state.trump &&
+    pl.hand.some((c) => suitOf(c) === trick.ledSuit);
   removeCard(pl.hand, card);
   pl.handCount = pl.hand.length;
   if (trick.ledSuit === null) trick.ledSuit = suitOf(card);
-  else if (state.rules.mustFollowSuit && suitOf(card) !== trick.ledSuit) {
+  else if (followRequired(state) && suitOf(card) !== trick.ledSuit) {
     state.knowledge.voids[player][trick.ledSuit] = true;
   }
   state.knowledge.owner[card] = player;
-  trick.plays.push({ player, card });
+  trick.plays.push(weak ? { player, card, weak: true } : { player, card });
   log(state, { type: 'play', trick: trick.number, player, card });
 
   const n = state.players.length;

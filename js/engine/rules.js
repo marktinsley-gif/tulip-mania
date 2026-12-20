@@ -93,6 +93,7 @@ export const DEFAULT_RULES = Object.freeze({
   rotting: 'optional',
   buyTies: 'higher',
   mustFollowSuit: false,
+  followFrom: 10,
   endCondition: 'targetScore',
 });
 

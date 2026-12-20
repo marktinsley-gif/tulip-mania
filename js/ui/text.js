@@ -183,7 +183,8 @@ export function promptFor(state, you) {
       if (canFollow && followRequired(state)) return { title: 'Your turn', detail: `Follow ${SUIT_NAMES[led]}.` };
       if (canFollow) {
         const warn = state.rules.trumpsNeedVoid && state.trump !== null && led !== state.trump ? ` A trump only wins if you have no ${SUIT_NAMES[led]}.` : '';
-        return { title: 'Your turn', detail: `Play any card.${warn}` };
+        const later = (state.rules.followFrom ?? 0) > 0 ? ` Once anyone has ${state.rules.followFrom} points, you must follow suit.` : '';
+        return { title: 'Your turn', detail: `Play any card.${warn}${later}` };
       }
       return { title: 'Your turn', detail: `You have no ${SUIT_NAMES[led]}, so you may play any card.` };
     }
