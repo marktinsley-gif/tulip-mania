@@ -3,7 +3,7 @@
 
 /** Every sound a player can switch on or off, in the order the settings list them. */
 export const SOUNDS = Object.freeze({
-  play: { label: 'A card is played', hint: 'A soft flick and a tap', on: true },
+  play: { label: 'A card is played', hint: 'A soft brush on the cloth', on: true },
   win: { label: 'Winning a day', hint: 'Lute notes, one more for each win in the streak', on: true },
   buy: { label: 'Buying a bulb', hint: 'A gavel and coins', on: true },
   rot: { label: 'A bulb rots', hint: 'A sinking note and a dry crumble', on: true },
@@ -83,8 +83,8 @@ const pluck = (f, at = 0, vol = 0.22) => [1, 2, 3, 4].forEach((n) => tone(f * n,
 const bell = (f, at = 0, vol = 0.16, len = 2) =>
   [[1, 1], [2.01, 0.7], [2.76, 0.5], [5.4, 0.25]].forEach(([m, l], i) => tone(f * m, at, l * len, vol / (i + 1), 'sine'));
 
-/** A burst of filtered noise: paper, wood, soil. */
-function noise(at, len, vol, freq, q = 1, type = /** @type {BiquadFilterType} */ ('bandpass'), to = freq) {
+/** A burst of filtered noise: paper, wood, soil. `attack` is how long it takes to swell, in seconds. */
+function noise(at, len, vol, freq, q = 1, type = /** @type {BiquadFilterType} */ ('bandpass'), to = freq, attack = 0) {
   const t = ac.currentTime + at;
   const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * len), ac.sampleRate);
   const data = buffer.getChannelData(0);
@@ -97,7 +97,8 @@ function noise(at, len, vol, freq, q = 1, type = /** @type {BiquadFilterType} */
   filter.Q.value = q;
   filter.frequency.setValueAtTime(freq, t);
   filter.frequency.exponentialRampToValueAtTime(to, t + len);
-  g.gain.value = vol;
+  g.gain.setValueAtTime(attack ? 0 : vol, t);
+  if (attack) g.gain.linearRampToValueAtTime(vol, t + attack);
   src.connect(filter).connect(g).connect(out);
   src.start(t);
 }
@@ -107,9 +108,10 @@ const LUTE = [392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5];
 /** @type {Record<string, (n: number) => void>} */
 const MAKE = {
   play: () => {
-    const vary = 0.85 + Math.random() * 0.3; // no two cards land quite alike
-    noise(0, 0.13, 0.5, 2600 * vary, 0.7, 'bandpass', 900 * vary);
-    noise(0.11, 0.07, 0.9, 420 * vary, 1, 'lowpass');
+    // Heard about 100 times a game, so it is quiet and dull: a brush of felt, with no click.
+    const vary = 0.9 + Math.random() * 0.2; // no two cards land quite alike
+    noise(0, 0.16, 0.26, 1000 * vary, 0.5, 'lowpass', 350 * vary, 0.03);
+    noise(0.1, 0.09, 0.42, 320 * vary, 0.7, 'lowpass', 180 * vary, 0.012);
   },
   win: (n) => {
     const notes = Math.min(LUTE.length, 2 + n);
