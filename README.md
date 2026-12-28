@@ -8,7 +8,9 @@ and online tables: host a table, send friends its code, and computer players fil
 ## Editions
 - Website (`docs/`, served by GitHub Pages): the friends edition. Online tables connect browsers directly
   (WebRTC through PeerJS's free public introduction server, `js/net/peer.js`), so friends need only the code.
-  Rebuild it with `tools/build-site.sh`, which copies the code into `docs/`.
+  Rebuild it with `tools/build-site.sh`, which copies the code and what only a website needs (`web/`: install
+  details, icons, link preview) into `docs/`. Only the website has invite links (`?table=CODE`, `js/ui/share.js`),
+  "Install as an app" (`js/ui/install.js`) and automatic updates (`js/ui/update.js`, never during a game).
 - Friends edition on Claude (`release/index.html`) and the playtest edition (`index.html`, every rule switch):
   online tables use the Claude artifact platform's `room` capability, so players must be signed in and invited.
 
@@ -27,7 +29,10 @@ Plain JavaScript modules, no build step. Open `index.html` through any static we
 - `js/net/` online tables: the host's browser runs the game; others get the public view plus their own hand,
   sealed with ECDH + AES-GCM (`seal.js`), and send their moves back (`table.js`, `wire.js`).
 - `js/ui/` the web app (start screen, table, dialogs, save and resume in localStorage).
-- `tests/` `npm test` (node:test). `tools/arena.js` runs bot tournaments.
+  - `hosting.js` opens a table again after its page closed or reloaded: the host carries on with the saved game, and
+    each friend's device gets its seat back by a token it keeps.
+  - `scorecard.js` the final scores as text and a picture, for sharing.
+- `tests/` `npm test` (node:test). `tools/arena.js` runs bot tournaments; `tools/web-art.mjs` redraws `web/img/`.
 
 ## Commands
 - `npm test` runs engine and bot tests.

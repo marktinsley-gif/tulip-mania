@@ -22,7 +22,7 @@ import { loadPeer, peerLobby, peerSupported } from './peer.js';
 import { handLabel, makeKeys, seal, sharedKey, unseal } from './seal.js';
 
 export class OnlineError extends Error {
-  /** @param {'unavailable' | 'join' | 'size'} code */
+  /** @param {'unavailable' | 'join' | 'in_use' | 'size'} code */
   constructor(code, message) {
     super(message);
     this.code = code;
@@ -65,7 +65,7 @@ async function joinRoom(code, given, role) {
   try {
     return await lobby.join(roomName(code), role);
   } catch (e) {
-    if (e?.code === 'limit_reached') throw new OnlineError('join', 'That table code is already in use. Try hosting again for a new code.');
+    if (e?.code === 'limit_reached') throw new OnlineError('in_use', 'That table code is already in use. Try hosting again for a new code.');
     if (e?.code === 'not_permitted' || e?.code === 'not_granted' || e?.code === 'revoked') throw new OnlineError('unavailable', 'Online play is not available here.');
     throw new OnlineError('join', 'Could not reach the table. Check your connection and try again.');
   }
@@ -99,8 +99,13 @@ export function cleanAction(a) {
 
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
 
+/** The word a friend's device proves itself with after a reload. */
+const tokenOf = (g) => (typeof g.presence?.tok === 'string' && g.presence.tok ? g.presence.tok.slice(0, 40) : null);
+
 /** How long a friend may be gone before a computer plays for them. */
 export const AWAY_AFTER_MS = 12000;
+/** When a table is reopened, its friends' devices need longer to notice and come back. */
+const REOPEN_FACTOR = 2.5;
 
 // ------------------------------------------------------------------ host
 
@@ -146,6 +151,8 @@ export class HostTable {
     this.keyCache = new Map(); // public key text -> shared key promise
     this.sealCache = new Map(); // seat -> { label, pk, hand, box }
     this.awayTimers = new Map();
+    /** Connections whose person has since come back on a newer one. */
+    this.replaced = new Set();
     this.closed = false;
     this.busy = false;
     this.dirty = false;
@@ -158,7 +165,7 @@ export class HostTable {
 
   /** People on other devices in this room who want to play. */
   guests() {
-    return this.room.peers().filter((p) => !p.isMe && p.kind === 'viewer' && p.presence?.tm === PROTOCOL && p.presence.role === 'guest' && p.presence.code === this.code);
+    return this.room.peers().filter((p) => !p.isMe && !this.replaced.has(p.peer) && p.kind === 'viewer' && p.presence?.tm === PROTOCOL && p.presence.role === 'guest' && p.presence.code === this.code);
   }
 
   /** The people at this table, for the waiting room. */
@@ -189,6 +196,20 @@ export class HostTable {
     const byPeer = new Map(guests.map((g) => [g.peer, g]));
     let changed = false;
 
+    // A friend who reloads arrives on a new connection, often before the old
+    // one is known to be gone: the same device's token moves their seat over.
+    for (const g of guests) {
+      const tok = tokenOf(g);
+      if (!tok || this.seats.some((s) => s.peer === g.peer)) continue;
+      const seat = this.seats.find((s) => s.kind === 'remote' && s.peer && s.tok === tok && (s.by ?? null) === (g.by ?? null));
+      if (!seat) continue;
+      this.replaced.add(seat.peer);
+      byPeer.delete(seat.peer);
+      seat.peer = g.peer;
+      seat.pk = null;
+      changed = true;
+    }
+
     this.seats.forEach((seat, i) => {
       if (seat.kind !== 'remote') return;
       const here = seat.peer ? byPeer.get(seat.peer) : null;
@@ -218,7 +239,7 @@ export class HostTable {
 
     const seated = new Set(this.seats.map((s) => s.peer).filter(Boolean));
     for (const g of guests) {
-      if (seated.has(g.peer)) continue;
+      if (seated.has(g.peer) || this.replaced.has(g.peer)) continue;
       const i = this.started ? this.returningSeat(g) : this.seats.findIndex((s, j) => j > 0 && s.kind === 'bot');
       if (i < 0) continue;
       const old = this.seats[i];
@@ -228,7 +249,7 @@ export class HostTable {
         level: old.level ?? 'normal',
         peer: g.peer,
         by: g.by ?? null,
-        tok: typeof g.presence.tok === 'string' ? g.presence.tok.slice(0, 40) : null,
+        tok: tokenOf(g),
         pk: typeof g.presence.pk === 'string' ? g.presence.pk : null,
       };
       seated.add(g.peer);
@@ -248,18 +269,18 @@ export class HostTable {
 
   /** In a running game, the remote seat a returning friend had. */
   returningSeat(g) {
-    const tok = typeof g.presence.tok === 'string' ? g.presence.tok : null;
+    const tok = tokenOf(g);
     return this.seats.findIndex((s) => s.kind === 'remote' && !s.peer && ((g.by && s.by && g.by === s.by) || (!s.by && tok && s.tok === tok)));
   }
 
-  startAway(seat) {
+  startAway(seat, after = this.awayAfterMs) {
     if (this.awayTimers.has(seat)) return;
     this.awayTimers.set(
       seat,
       setTimeout(() => {
         this.awayTimers.delete(seat);
         if (!this.seats[seat].peer) this.ctl?.setAway(seat, true);
-      }, this.awayAfterMs),
+      }, after),
     );
   }
 
@@ -309,7 +330,7 @@ export class HostTable {
     this.rejected = null;
     // Friends who are not here yet start as away; a computer plays for them until they come.
     this.seats.forEach((s, i) => {
-      if (s.kind === 'remote' && !s.peer) this.startAway(i);
+      if (s.kind === 'remote' && !s.peer) this.startAway(i, this.awayAfterMs * REOPEN_FACTOR);
     });
     this.publish();
   }
