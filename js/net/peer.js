@@ -14,6 +14,16 @@
 const LIB = 'vendor/peerjs-1.5.4.min.js';
 const ID_PREFIX = 'tulipmania-v1-';
 const RETRY_MS = 3000;
+const OPEN_MS = 15000; // give up on the connection service after this
+const ANSWER_MS = 12000; // a host that has just vanished may never answer, and no error comes: ask again
+// Host and friends say "still here" this often. A page that dies suddenly says
+// no goodbye, so a friend who misses several in a row connects again.
+const BEAT_MS = 4000;
+const MISSED_BEATS = 3;
+// A friend silent this long counts as gone: long enough that locking the phone
+// for a moment doesn't lose the seat. Counted in the host's own beats, not by
+// the clock: if the host's device sleeps, the friends haven't gone anywhere.
+const SILENT_BEATS = 60000 / BEAT_MS;
 
 /** @type {Promise<any> | null} */
 let libPromise = null;
@@ -125,10 +135,15 @@ function openPeer(Peer, id) {
     const options = { debug: 0, ...(/** @type {any} */ (globalThis).TULIP_PEER_OPTIONS ?? {}) };
     const peer = id ? new Peer(id, options) : new Peer(options);
     const fail = (e) => {
+      clearTimeout(timer);
       peer.off('open', ok);
+      peer.off('error', fail);
+      peer.destroy();
       reject(e);
     };
+    const timer = setTimeout(() => fail(new Error('Timed out reaching the connection service.')), OPEN_MS);
     const ok = () => {
+      clearTimeout(timer);
       peer.off('error', fail);
       resolve(peer);
     };
@@ -150,30 +165,53 @@ async function hostRoom(Peer, name) {
   core.setConnected(true);
   const conns = new Map(); // guest peer id -> DataConnection
 
-  const everyone = () => [...core.members.values()].map((m) => ({ peer: m.peer, presence: m.presence }));
+  const silent = new Map(); // guest peer id -> beats since its last one, once it sends any
+
+  // A friend's token is what gives their seat back, so it stays with the host.
+  const shown = ({ tok, ...presence }) => presence;
+  const everyone = () => [...core.members.values()].map((m) => ({ peer: m.peer, presence: shown(m.presence) }));
   const sendAll = (msg) => {
     for (const c of conns.values()) if (c.open) c.send(msg);
   };
 
+  const drop = (id) => {
+    const conn = conns.get(id);
+    conns.delete(id);
+    silent.delete(id);
+    if (!core.members.delete(id)) return;
+    core.changed();
+    sendAll({ t: 'gone', peer: id });
+    conn?.close();
+  };
+  const beat = setInterval(() => {
+    sendAll({ t: 'beat' });
+    for (const [id, n] of [...silent]) {
+      if (n < SILENT_BEATS) silent.set(id, n + 1);
+      else drop(id);
+    }
+  }, BEAT_MS);
+
   peer.on('connection', (conn) => {
     conn.on('open', () => {
+      const old = conns.get(conn.peer);
       conns.set(conn.peer, conn);
-      core.set(conn.peer, {});
+      silent.delete(conn.peer);
+      old?.close();
+      // A friend connecting again keeps what they had shared.
+      const presence = core.members.get(conn.peer)?.presence ?? {};
+      core.set(conn.peer, presence);
       conn.send({ t: 'all', members: everyone() });
-      sendAll({ t: 'p', peer: conn.peer, presence: {} });
+      sendAll({ t: 'p', peer: conn.peer, presence: shown(presence) });
     });
     conn.on('data', (msg) => {
-      if (!msg || msg.t !== 'p' || !conns.has(conn.peer)) return;
+      if (msg?.t === 'beat' && conns.get(conn.peer) === conn) silent.set(conn.peer, 0);
+      if (!msg || msg.t !== 'p' || conns.get(conn.peer) !== conn) return;
       const presence = clean(msg.presence);
       core.set(conn.peer, presence); // a guest speaks only for itself
-      sendAll({ t: 'p', peer: conn.peer, presence });
+      sendAll({ t: 'p', peer: conn.peer, presence: shown(presence) });
     });
     const gone = () => {
-      if (conns.get(conn.peer) !== conn) return;
-      conns.delete(conn.peer);
-      core.members.delete(conn.peer);
-      core.changed();
-      sendAll({ t: 'gone', peer: conn.peer });
+      if (conns.get(conn.peer) === conn) drop(conn.peer);
     };
     conn.on('close', gone);
     conn.on('error', gone);
@@ -195,6 +233,7 @@ async function hostRoom(Peer, name) {
       sendAll({ t: 'p', peer: core.me, presence });
     },
     async leave() {
+      clearInterval(beat);
       sendAll({ t: 'gone', peer: core.me });
       core.setConnected(false);
       setTimeout(() => peer.destroy(), 200);
@@ -213,29 +252,49 @@ async function guestRoom(Peer, name) {
   core.me = peer.id;
   let mine = {};
   core.members.set(core.me, { peer: core.me, presence: freeze({}), updatedAt: Date.now() });
-  let conn = null;
+  let conn = null; // the latest attempt, open or not
   let closed = false;
+  let timer = null;
+  let missed = null; // beats missed in a row; null until this host has sent one
 
-  const connect = () => {
-    if (closed) return;
+  /** Without the host there is nobody else to see. */
+  const alone = () => {
+    core.setConnected(false);
+    for (const p of [...core.members.keys()]) if (p !== core.me) core.members.delete(p);
+    core.changed();
+  };
+  const later = (ms) => {
+    clearTimeout(timer);
+    timer = setTimeout(connect, ms);
+  };
+  function connect() {
+    if (closed || peer.destroyed) return;
+    missed = null;
+    const old = conn;
     const c = peer.connect(ID_PREFIX + name, { reliable: true, serialization: 'json' });
-    const retry = () => {
-      if (conn === c) conn = null;
-      if (closed) return;
-      core.setConnected(false);
-      // Keep only ourselves until the host is back.
-      for (const p of [...core.members.keys()]) if (p !== core.me) core.members.delete(p);
-      core.changed();
-      setTimeout(connect, RETRY_MS);
+    conn = c ?? null;
+    old?.close();
+    later(c ? ANSWER_MS : RETRY_MS);
+    if (!c) return; // cut off from the connection service for a moment
+    const lost = () => {
+      if (conn !== c || closed) return;
+      conn = null;
+      alone();
+      later(RETRY_MS);
     };
     c.on('open', () => {
-      conn = c;
+      if (conn !== c) return;
+      clearTimeout(timer);
       core.setConnected(true);
       c.send({ t: 'p', presence: mine });
+      c.send({ t: 'beat' }); // at once, so the host also notices a friend who goes silent straight after joining
     });
     c.on('data', (msg) => {
-      if (!msg || typeof msg !== 'object') return;
-      if (msg.t === 'all' && Array.isArray(msg.members)) {
+      if (conn !== c || !msg || typeof msg !== 'object') return;
+      if (msg.t === 'beat' || missed !== null) missed = 0;
+      if (msg.t === 'beat') {
+        c.send({ t: 'beat' });
+      } else if (msg.t === 'all' && Array.isArray(msg.members)) {
         for (const m of msg.members) if (m?.peer && m.peer !== core.me) core.set(String(m.peer), clean(m.presence));
       } else if (msg.t === 'p' && msg.peer && msg.peer !== core.me) {
         core.set(String(msg.peer), clean(msg.presence));
@@ -244,12 +303,17 @@ async function guestRoom(Peer, name) {
         core.changed();
       }
     });
-    c.on('close', retry);
-    c.on('error', retry);
-  };
+    c.on('close', lost);
+    c.on('error', lost);
+  }
+  const watch = setInterval(() => {
+    if (missed === null || ++missed <= MISSED_BEATS) return;
+    alone();
+    connect();
+  }, BEAT_MS);
   // A host that isn't there yet shows as an error on the peer, not the connection.
   peer.on('error', (e) => {
-    if (e?.type === 'peer-unavailable' && !conn) setTimeout(connect, RETRY_MS);
+    if (e?.type === 'peer-unavailable' && !core.isConnected) later(RETRY_MS);
   });
   peer.on('disconnected', () => setTimeout(() => !peer.destroyed && peer.reconnect(), RETRY_MS));
   connect();
@@ -267,6 +331,8 @@ async function guestRoom(Peer, name) {
     },
     async leave() {
       closed = true;
+      clearTimeout(timer);
+      clearInterval(watch);
       core.setConnected(false);
       conn?.close();
       setTimeout(() => peer.destroy(), 200);

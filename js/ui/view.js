@@ -365,16 +365,18 @@ export function resultsHtml(ctl) {
 function resultButtons(ctl) {
   if (ctl.online === 'guest') {
     return `<p class="muted">If ${esc(ctl.hostName || 'the host')} starts another game at this table, it will open here.</p>
-    <div class="row" style="margin-top:18px"><button class="btn" data-act="newgame">Leave the table</button></div>`;
+    <div class="row" style="margin-top:18px"><button class="btn primary" data-act="share-scores">Share the scores</button><button class="btn" data-act="newgame">Leave the table</button></div>`;
   }
   if (ctl.online === 'host') {
     return `<div class="row" style="margin-top:18px">
       <button class="btn primary" data-act="again">Play again at this table</button>
+      <button class="btn" data-act="share-scores">Share the scores</button>
       <button class="btn" data-act="newgame">Close the table</button>
     </div>`;
   }
   return `<div class="row" style="margin-top:18px">
       <button class="btn primary" data-act="again">Play again</button>
+      <button class="btn" data-act="share-scores">Share the scores</button>
       <button class="btn" data-act="newgame">${RELEASE ? 'Main screen' : 'Change settings'}</button>
       ${RELEASE ? '' : '<button class="btn ghost" data-act="copyrecord">Copy game record</button>'}
     </div>`;

@@ -7,17 +7,21 @@ import { GameController, makeSetup, SPEEDS } from './controller.js';
 import { rulesHtml } from './rules-text.js';
 import { describeEvent, resultSummary } from './text.js';
 import { DIRECT, RELEASE } from './edition.js';
-
-/** The website edition's address, once there is one (offered where online play can't work). */
-const WEBSITE = 'https://marktinsley-gif.github.io/tulip-mania/';
+import { markTab, openLobby, reopen, tabRole } from './hosting.js';
+import { installed, promptInstall, stepsHtml, watchInstall } from './install.js';
+import { canShare, copyText, inviteLink, inviteText, invitedTo, markTable, share, WEBSITE } from './share.js';
+import { drawScores, pictureFile, scoreText } from './scorecard.js';
+import { watchUpdates } from './update.js';
 import { getRoom, GuestTable, HostTable, OnlineError } from '../net/table.js';
 import { normalizeCode } from '../net/wire.js';
 import { SUIT_NAMES, SUIT_SYMBOLS } from '../engine/cards.js';
 import { capital } from './text.js';
-import { dockHtml, esc, placeTableHtml, setRenderTrump, headerHtml, heroSvg, ledgerHtml, marketHtml, pileHtml, resultsHtml, seatHtml, trickHtml } from './view.js';
+import { brandMark, dockHtml, esc, placeTableHtml, setRenderTrump, headerHtml, heroSvg, ledgerHtml, marketHtml, pileHtml, resultsHtml, seatHtml, trickHtml } from './view.js';
 
 // Each edition keeps its own saved game and settings.
 const SAVE_KEY = RELEASE ? 'tulip-mania/release/save/v1' : 'tulip-mania/save/v1';
+/** A table this browser hosts that is waiting for friends: { code, savedAt }. */
+const LOBBY_KEY = RELEASE ? 'tulip-mania/release/lobby/v1' : 'tulip-mania/lobby/v1';
 const PREFS_KEY = RELEASE ? 'tulip-mania/release/prefs/v1' : 'tulip-mania/prefs/v1';
 
 // Bumped when the playtest's default rules change, so saved choices start from the new defaults.
@@ -57,7 +61,14 @@ let table = null;
 /** Whether this view can reach the platform's room: 'checking', 'yes' or 'no'. */
 let onlineAvailable = 'checking';
 let shownGameId = null;
-let screen = 'home';
+let screen = 'boot'; // boot | home | invite | connecting | lobby | game
+/** Counts attempts to connect, so that one the person gave up on is dropped. */
+let attempt = 0;
+/** The final scores as a picture, once drawn. @type {File | null} */
+let scorePicture = null;
+let lookForUpdate = () => {};
+/** Hosting or joining is under way. */
+let connecting = false;
 let errorText = '';
 let lastAnnounced = 0;
 
@@ -85,7 +96,11 @@ function persist() {
   saveJson(PREFS_KEY, prefs);
   if (!ctl || ctl.online === 'guest') return; // a friend's device keeps no copy of the host's game
   const data = ctl.isOver ? null : ctl.save();
-  if (data && table instanceof HostTable) data.online = table.saveData();
+  if (table instanceof HostTable) {
+    if (data) data.online = table.saveData();
+    // Between games the table itself is kept, so it can be opened again.
+    saveJson(LOBBY_KEY, data ? null : { code: table.code, savedAt: Date.now() });
+  }
   saveJson(SAVE_KEY, data);
 }
 
@@ -97,6 +112,7 @@ function renderHome() {
   screen = 'home';
   document.title = 'Tulip Mania';
   const saved = loadJson(SAVE_KEY, null);
+  const lobby = openLobby(loadJson(LOBBY_KEY, null));
   const r = prefs.rules;
   const opt = (value, label, current) => `<option value="${esc(value)}"${String(current) === String(value) ? ' selected' : ''}>${esc(label)}</option>`;
   const levelOptions = (cur) => Object.entries(BOT_LEVELS).map(([k, v]) => opt(k, v.label, cur)).join('');
@@ -109,6 +125,8 @@ function renderHome() {
         <p>A trick-taking deck-builder for four speculators, played with a standard deck. Win days in a row to ride the boom, buy better bulbs and let weak ones rot, before the market crashes.</p>
       </div>
     </section>
+    ${saved?.online ? reopenHtml('Your online game isn’t finished.', saved.online.code, 'resume', 'Carry on with it') : ''}
+    ${lobby ? reopenHtml('Your table is still open to friends.', lobby.code, 'reopen-lobby', 'Go back to it') : ''}
     <form class="setup${RELEASE ? ' release' : ''}" id="setup-form" novalidate>
       <div class="box">
         <h2>Players</h2>
@@ -182,8 +200,9 @@ function renderHome() {
       ${onlineBoxHtml()}
       <div class="startbar">
         <button type="submit" class="btn primary" id="start">Start a new game</button>
-        ${saved ? '<button type="button" class="btn" data-act="resume">Resume your game</button>' : ''}
+        ${saved && !saved.online ? '<button type="button" class="btn" data-act="resume">Resume your game</button>' : ''}
         <button type="button" class="btn ghost" data-act="rules">How to play</button>
+        ${DIRECT && !installed() ? '<button type="button" class="btn ghost" data-act="install">Install as an app</button>' : ''}
       </div>
     </form>
   </div>`;
@@ -224,6 +243,10 @@ function renderHome() {
     readForm();
     startGame(readSeed());
   });
+}
+
+function reopenHtml(words, code, act, label) {
+  return `<div class="reopen"><p>${esc(words)} Table <b>${esc(code)}</b></p><button type="button" class="btn primary" data-act="${act}">${esc(label)}</button></div>`;
 }
 
 function lengthFieldHtml(r) {
@@ -337,6 +360,7 @@ function setOnlineNote(text) {
 function onlineFailure(e) {
   if (e instanceof OnlineError && e.code === 'unavailable') {
     onlineAvailable = 'no';
+    if (screen !== 'home') setOnlineNote('Online play couldn’t start in this browser. It needs an internet connection and a recent Chrome, Edge, Firefox or Safari.');
     refreshOnlineBox();
     return;
   }
@@ -351,22 +375,58 @@ async function closeTable() {
   await t?.close();
 }
 
+/** Take a table that has just opened, unless the person has given up on it meanwhile. */
+function takeTable(t, mine) {
+  if (mine !== attempt) {
+    void t.close();
+    return false;
+  }
+  table = t;
+  const host = t instanceof HostTable;
+  markTab(host ? 'host' : 'guest');
+  // A friend's address keeps the table, so a reload leads back to it.
+  if (DIRECT) markTable(host ? null : t.code);
+  return true;
+}
+
+/** Leave the table for good: nothing to come back to. */
+function forgetTable() {
+  attempt++;
+  if (table instanceof HostTable) saveJson(LOBBY_KEY, null);
+  markTab(null);
+  if (DIRECT) markTable(null);
+  void closeTable();
+}
+
+function lobbyOptions() {
+  return { name: prefs.yourName || 'Host', botNames: pickBotNames(4, createRng(`names-${randomSeed()}`)), levels: prefs.levels, onChange: onTableChange };
+}
+
+function openedLobby() {
+  saveJson(LOBBY_KEY, { code: table.code, savedAt: Date.now() });
+  renderLobby();
+}
+
 async function hostTable() {
   readForm();
   setOnlineNote('Opening a table…');
+  const mine = ++attempt;
+  connecting = true;
   try {
     await closeTable();
-    const botNames = pickBotNames(4, createRng(`names-${randomSeed()}`));
-    table = await HostTable.open({ name: prefs.yourName || 'Host', botNames, levels: prefs.levels, onChange: onTableChange });
-    renderLobby();
+    if (takeTable(await HostTable.open(lobbyOptions()), mine)) openedLobby();
   } catch (e) {
-    onlineFailure(e);
+    if (mine === attempt) onlineFailure(e);
+  } finally {
+    if (mine === attempt) connecting = false;
   }
 }
 
-async function joinTable() {
-  readForm();
-  const code = normalizeCode(val('join-code'));
+/** Join from the start screen's box or, given a code, from an invitation. */
+async function joinTable(invited = null) {
+  if (screen === 'home') readForm();
+  else if (screen === 'invite') prefs.yourName = val('you-name').trim().slice(0, 20);
+  const code = invited ?? normalizeCode(val('join-code'));
   if (!code) {
     setOnlineNote('A table code is 5 letters and numbers, like K7QX2.');
     return;
@@ -374,11 +434,59 @@ async function joinTable() {
   prefs.lastCode = code;
   saveJson(PREFS_KEY, prefs);
   setOnlineNote('Joining…');
+  const mine = ++attempt;
+  connecting = true;
   try {
     await closeTable();
-    table = await GuestTable.join({ code, name: prefs.yourName || 'Friend', onChange: onTableChange });
-    renderLobby();
+    if (takeTable(await GuestTable.join({ code, name: prefs.yourName || 'Friend', onChange: onTableChange }), mine)) renderLobby();
   } catch (e) {
+    if (mine !== attempt) return;
+    if (screen === 'connecting') renderInvite(code);
+    onlineFailure(e);
+  } finally {
+    if (mine === attempt) connecting = false;
+  }
+}
+
+/** The page an invitation link opens: a name, and straight to the table. */
+function renderInvite(code) {
+  screen = 'invite';
+  app.innerHTML = `<div class="lobbypage"><form class="box lobby" id="invite-form" novalidate>
+    <div class="invitehead">${brandMark}<h1>Tulip Mania</h1></div>
+    <p>You’re invited to table <b class="tcode">${esc(code)}</b>. It’s a card game for four in the Dutch tulip craze of 1637. Computer players take any empty seats.</p>
+    <div class="field"><label for="you-name">Your name</label><input type="text" id="you-name" maxlength="20" autocomplete="nickname" value="${esc(prefs.yourName)}"></div>
+    <div class="row"><button type="submit" class="btn primary">Join the table</button><button type="button" class="btn" data-act="rules">How to play</button><button type="button" class="btn ghost" data-act="lobby-leave">Go to the main screen</button></div>
+    <p class="help" id="online-note" role="status"></p>
+  </form></div>`;
+  window.scrollTo(0, 0);
+  document.getElementById('invite-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    void joinTable(code);
+  });
+}
+
+function renderConnecting(title, words) {
+  screen = 'connecting';
+  app.innerHTML = `<div class="lobbypage"><div class="box lobby"><h2>${esc(title)}</h2><p role="status">${esc(words)}</p>
+    <div class="row"><button type="button" class="btn" data-act="stop-connecting">Go to the main screen</button></div></div></div>`;
+  window.scrollTo(0, 0);
+}
+
+const reopening = (code) =>
+  renderConnecting(`Opening table ${code} again`, 'If the page closed suddenly, this can take up to a minute. Your friends come back to their own seats by themselves if their page is still open.');
+
+/** Open a table that was waiting for friends again, under the same code. */
+async function reopenLobby(code) {
+  if (screen === 'home') readForm();
+  const mine = ++attempt;
+  reopening(code);
+  try {
+    await closeTable();
+    const t = await reopen({ ...lobbyOptions(), code }, () => mine !== attempt);
+    if (t && takeTable(t, mine)) openedLobby();
+  } catch (e) {
+    if (mine !== attempt) return;
+    renderHome();
     onlineFailure(e);
   }
 }
@@ -438,14 +546,19 @@ function renderLobby() {
   let html;
   if (table instanceof HostTable) {
     const friends = table.seats.filter((s) => s.kind === 'remote').length;
+    const invite = DIRECT
+      ? `<p>Invite up to three friends. The link brings them straight to this table.</p>
+      <div class="row">${canShare() ? '<button class="btn primary" data-act="invite">Invite friends</button>' : ''}<button class="btn${canShare() ? '' : ' primary'}" data-act="copyinvite">Copy the invite link</button></div>
+      <p class="muted orcode">Or they can choose <b>Join a friend’s table</b> on the main screen and type this code:</p>`
+      : '<p>Send this code to your friends. They open Tulip Mania, choose <b>Join a friend’s table</b> and type it in.</p>';
     html = `<h2>Your table</h2>
-      <p>Send this code to your friends. They open Tulip Mania, choose <b>Join a friend’s table</b> and type it in.</p>
+      ${invite}
       <div class="codebox"><span class="code" aria-label="Table code">${esc(table.code.split('').join(' '))}</span><button class="btn ghost" data-act="copycode">Copy</button></div>
       <p class="muted" id="copy-note" aria-live="polite"></p>
       ${seatListHtml(table.seats, 0, true)}
       <p class="muted">${friends === 0 ? 'Waiting for friends to join. ' : ''}Seats nobody takes are played by the computer.${table.waitingGuests ? ' The table is full: more friends can only watch the ledger after a seat frees up.' : ''}</p>
       ${offline}${problem}
-      <div class="row"><button class="btn primary" data-act="lobby-start">${friends ? 'Start the game' : 'Start without friends'}</button><button class="btn" data-act="lobby-leave">Close the table</button></div>`;
+      <div class="row"><button class="btn${friends || !DIRECT ? ' primary' : ''}" data-act="lobby-start">${friends ? 'Start the game' : 'Start without friends'}</button><button class="btn" data-act="lobby-leave">Close the table</button></div>`;
   } else {
     const status = table.status;
     const text = {
@@ -472,26 +585,31 @@ function startOnlineGame(seed) {
 }
 
 async function resumeOnline(saved) {
+  const mine = ++attempt;
+  reopening(saved.online.code);
   try {
     await closeTable();
-    const setup = saved.setup;
-    table = await HostTable.open({
-      code: saved.online.code,
-      name: setup.players[0]?.name ?? 'Host',
-      botNames: [],
-      levels: [],
-      seats: saved.online.seats,
-      onChange: onTableChange,
-    });
-    launch(saved, saved.online.gameId);
+    const t = await reopen(
+      { code: saved.online.code, name: saved.setup.players[0]?.name ?? 'Host', botNames: [], levels: [], seats: saved.online.seats, onChange: onTableChange },
+      () => mine !== attempt,
+    );
+    if (t && takeTable(t, mine)) launch(saved, saved.online.gameId);
   } catch (e) {
+    if (mine !== attempt) return;
     console.error(e);
-    // Without the table, play on here: computers take the friends' seats.
-    table = null;
-    const setup = { ...saved.setup, players: saved.setup.players.map((p) => (p.kind === 'remote' ? { ...p, kind: 'bot', level: p.level ?? 'normal' } : p)) };
-    launch({ ...saved, setup, online: undefined });
-    showDialog('Playing on this device', `<p>The online table could not be reopened here, so computer players have taken your friends’ seats. Your game carries on from where it was.</p>`);
+    renderHome();
+    showDialog(
+      'The table couldn’t be opened',
+      `<p>${e?.code === 'in_use' ? 'Table ' + esc(saved.online.code) + ' still seems to be open somewhere. If it’s open in another tab or window, carry on there.' : 'Check your internet connection and try again.'} Your game is safe.</p>
+      <div class="row"><button class="btn primary" data-act="resume">Try again</button><button class="btn" data-act="resume-alone">Play on without friends</button></div>`,
+    );
   }
+}
+
+/** Without the table, play on here: computers take the friends' seats. */
+function resumeAlone(saved) {
+  const setup = { ...saved.setup, players: saved.setup.players.map((p) => (p.kind === 'remote' ? { ...p, kind: 'bot', level: p.level ?? 'normal' } : p)) };
+  launch({ ...saved, setup, online: undefined });
 }
 
 function launchGuest() {
@@ -674,6 +792,52 @@ function showResults() {
   showDialog(head, body);
 }
 
+/** The final scores as a picture and as text, ready to send. */
+async function showShare() {
+  if (!ctl?.isOver) return;
+  const state = ctl.state;
+  scorePicture = null;
+  showDialog(
+    'Share the scores',
+    `<canvas id="score-picture" class="scorepicture"></canvas>
+    <div class="row">
+      ${canShare() ? '<button class="btn primary" data-act="send-scores" disabled>Share</button>' : ''}
+      <button class="btn${canShare() ? '' : ' primary'}" data-act="copy-scores">Copy as text</button>
+      <button class="btn" data-act="save-scores" disabled>Save the picture</button>
+      <button class="btn ghost" data-act="results">Back to the results</button>
+    </div>
+    <p class="muted" id="copy-note" role="status"></p>`,
+  );
+  const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('score-picture'));
+  // The file is made before Share is pressed: phones only open their share sheet straight from a tap.
+  try {
+    await drawScores(canvas, state);
+    scorePicture = await pictureFile(canvas);
+  } catch (e) {
+    console.warn('Tulip Mania: could not draw the scores', e);
+  }
+  if (!canvas.isConnected) return;
+  document.querySelector('[data-act="send-scores"]')?.removeAttribute('disabled');
+  if (scorePicture) document.querySelector('[data-act="save-scores"]')?.removeAttribute('disabled');
+}
+
+const scoresText = () => scoreText(ctl.state, WEBSITE);
+
+function setCopyNote(text) {
+  const note = document.getElementById('copy-note');
+  if (note) note.textContent = text;
+}
+
+function savePicture() {
+  if (!scorePicture) return;
+  const url = URL.createObjectURL(scorePicture);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = scorePicture.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 function showMenu() {
   if (ctl.online === 'guest') {
     showDialog(
@@ -691,7 +855,7 @@ function showMenu() {
     `<div class="field"><label for="m-speed">Computer speed</label><select id="m-speed">${Object.entries(SPEEDS).map(([k, v]) => opt(k, v)).join('')}</select></div>
     ${host ? '' : `<label class="check"><input type="checkbox" id="m-pause"${t.pauseAfterDay ? ' checked' : ''}><span>Pause after each day until I press Next day</span></label>`}
     ${RELEASE || host ? '' : `<label class="check"><input type="checkbox" id="m-open"${t.openHands ? ' checked' : ''}><span>Show everyone's hands</span></label>`}
-    <p class="muted">${host ? `You’re hosting table ${esc(table.code)}. Your device runs the game, so keep this window open; if it closes, Resume your game on the main screen and your friends can rejoin with the same code. ` : ''}${RELEASE ? '' : `Deal number ${esc(ctl.setup.seed)}. `}Your game is saved in this browser as you play.</p>
+    <p class="muted">${host ? `You’re hosting table ${esc(table.code)}. Your device runs the game, so keep this window open. If it closes, open Tulip Mania again and choose Carry on with it: your friends get their own seats back. ` : ''}${RELEASE ? '' : `Deal number ${esc(ctl.setup.seed)}. `}Your game is saved in this browser as you play.</p>
     <div class="row">
       ${host ? '<button class="btn" data-act="again">New game at this table</button>' : '<button class="btn" data-act="restart">Replay this deal</button>'}
       <button class="btn" data-act="newgame">${host ? 'Close the table' : 'New game'}</button>
@@ -773,9 +937,47 @@ document.addEventListener('click', (e) => {
       return closeDialog();
     case 'resume': {
       const saved = loadJson(SAVE_KEY, null);
+      closeDialog();
       if (saved?.online) void resumeOnline(saved);
       else if (saved) launch(saved);
       return;
+    }
+    case 'resume-alone': {
+      const saved = loadJson(SAVE_KEY, null);
+      closeDialog();
+      if (saved) resumeAlone(saved);
+      return;
+    }
+    case 'reopen-lobby': {
+      const lobby = openLobby(loadJson(LOBBY_KEY, null));
+      return lobby ? void reopenLobby(lobby.code) : renderHome();
+    }
+    case 'stop-connecting':
+      // The saved table stays on offer on the main screen.
+      attempt++;
+      markTab(null);
+      if (DIRECT) markTable(null);
+      return renderHome();
+    case 'install':
+      return void promptInstall().then((shown) => {
+        if (!shown) showDialog('Install the game', stepsHtml());
+      });
+    case 'share-scores':
+      return void showShare();
+    case 'send-scores':
+      return void share(scoresText(), scorePicture).then((how) =>
+        setCopyNote({ copied: 'Copied as text. Paste it into a message.', failed: 'This browser didn’t allow sharing. Try saving the picture.' }[how] ?? ''),
+      );
+    case 'copy-scores':
+      return void copyText(scoresText()).then((ok) => setCopyNote(ok ? 'Copied. Paste it into a message.' : 'This browser didn’t allow copying. Try saving the picture.'));
+    case 'save-scores':
+      return savePicture();
+    case 'invite':
+    case 'copyinvite': {
+      if (!table) return;
+      const { code } = table;
+      const sent = act === 'invite' ? share(inviteText(code)) : copyText(inviteLink(code)).then((ok) => (ok ? 'copied' : 'failed'));
+      return void sent.then((how) => setCopyNote({ copied: 'Copied. Paste it into a message to your friends.', failed: `Copy this link and send it: ${inviteLink(code)}` }[how] ?? ''));
     }
     case 'again':
       closeDialog();
@@ -788,8 +990,9 @@ document.addEventListener('click', (e) => {
     case 'lobby-start':
       return startOnlineGame(randomSeed());
     case 'lobby-leave':
-      void closeTable();
-      return renderHome();
+      forgetTable();
+      renderHome();
+      return lookForUpdate();
     case 'copycode':
       if (table) {
         navigator.clipboard?.writeText(table.code).then(
@@ -810,10 +1013,11 @@ document.addEventListener('click', (e) => {
       if (table) {
         // Leaving or closing the table also ends the game here.
         if (table instanceof HostTable) saveJson(SAVE_KEY, null);
-        void closeTable();
+        forgetTable();
       }
       ctl = null;
-      return renderHome();
+      renderHome();
+      return lookForUpdate();
     case 'copyrecord':
       return void copyRecord();
     default:
@@ -848,10 +1052,31 @@ function start(data) {
     launch(data.save);
     return;
   }
+  const code = DIRECT ? invitedTo() : null;
+  const saved = loadJson(SAVE_KEY, null);
+  const lobby = openLobby(loadJson(LOBBY_KEY, null));
+  const role = tabRole();
+  if (role === 'host' && saved?.online) return void resumeOnline(saved);
+  if (role === 'host' && lobby) return void reopenLobby(lobby.code);
+  if (code && (saved?.online?.code === code || lobby?.code === code)) {
+    // Their own table: they host it, so it is offered on the main screen.
+    markTable(null);
+  } else if (code && role === 'guest') {
+    // Reloaded at a friend's table: straight back to the same seat.
+    renderConnecting(`Going back to table ${code}`, 'Finding your seat…');
+    return void joinTable(code);
+  } else if (code) return renderInvite(code);
   renderHome();
+}
+
+if (DIRECT) {
+  watchInstall(() => {
+    document.querySelector('[data-act="install"]')?.remove();
+    if (screen === 'home') closeDialog();
+  });
 }
 
 const hot = /** @type {any} */ (window).claude?.hot;
 if (hot?.ready) hot.ready(start);
 else start(hot?.data ?? {});
-
+if (DIRECT) lookForUpdate = watchUpdates(() => !table && (screen === 'home' || screen === 'invite') && !connecting);
