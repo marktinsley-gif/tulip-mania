@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 rm -rf docs
 mkdir -p docs
-cp -r css js vendor docs/
+cp -r css js vendor art docs/
 cp -r web/img web/manifest.webmanifest docs/
 sed '/<meta name="tulip-edition" content="release">/r web/head.html' release/index.html > docs/index.html
 grep -q 'tulip-online' docs/index.html

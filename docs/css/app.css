@@ -156,33 +156,6 @@ h3 {
   right: 7%;
   transform: rotate(180deg);
 }
-.card .pip {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: calc(var(--cw) * 0.5);
-}
-.card .court {
-  position: absolute;
-  inset: 22% 20%;
-  border-radius: 6px;
-  background: currentColor;
-  display: grid;
-  place-items: center;
-}
-.card .court svg {
-  width: 70%;
-  height: 70%;
-}
-.card .court b {
-  position: absolute;
-  bottom: 4%;
-  font-family: var(--title);
-  font-weight: 400;
-  font-size: calc(var(--cw) * 0.2);
-  color: var(--card);
-}
 .card.back {
   background: #fff;
   border: calc(var(--cw) * 0.06) solid #fff;
@@ -205,10 +178,6 @@ h3 {
   display: none;
 }
 /* Small cards show only a large corner index. */
-.card.small .pip,
-.card.small .court {
-  display: none;
-}
 .card.small .ix {
   top: 50%;
   left: 50%;
@@ -829,34 +798,6 @@ button.card:disabled {
 .home {
   min-height: 100%;
 }
-.hero {
-  position: relative;
-  min-height: clamp(400px, 58vh, 560px);
-  overflow: hidden;
-  background: linear-gradient(180deg, #0b1d4a 0%, #1f4192 55%, #2a6b4e 55%);
-}
-.hero svg.field {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.hero .words {
-  position: relative;
-  padding: clamp(24px, 6vw, 56px) max(16px, 5vw) 0;
-  max-width: 760px;
-}
-.hero h1 {
-  font-size: clamp(40px, 7vw, 64px);
-}
-.hero p {
-  font-size: 18px;
-  max-width: 34em;
-  margin: 10px 0 0;
-  color: #e3e9fb;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
-}
 .setup {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -1163,6 +1104,308 @@ td:first-child {
   margin: 10px 0 4px;
 }
 
+/* ---------------------------------------------------------------- Painting cover */
+.cover {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  overflow: hidden;
+  background: #14201d;
+}
+.coverart {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(rgba(12, 20, 20, 0.5), transparent 30%, transparent 45%, rgba(8, 12, 12, 0.92) 84%),
+    url('../art/painting.webp') 58% 20% / cover;
+}
+.coverwords {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 420px);
+  margin: 0 auto;
+  padding: clamp(22px, 5vh, 48px) 18px 22px;
+  text-align: center;
+}
+.covertitle {
+  text-shadow: 0 2px 14px #000;
+}
+.covertitle h1 {
+  font-size: clamp(48px, 14vw, 68px);
+}
+.covertitle p {
+  margin: 4px 0 0;
+  font: 21px/1.2 var(--title);
+}
+.fan {
+  display: flex;
+  justify-content: center;
+  margin: auto 0 26px;
+  padding-top: 24px;
+}
+.fan .card {
+  --cw: 88px;
+  margin: 0 -9px;
+}
+.fan .card:nth-child(1) { transform: rotate(-14deg) translateY(10px); }
+.fan .card:nth-child(2) { transform: rotate(-4deg); }
+.fan .card:nth-child(3) { transform: rotate(5deg); }
+.fan .card:nth-child(4) { transform: rotate(15deg) translateY(11px); }
+.coverbtns {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+.coverbtns .btn {
+  min-height: 52px;
+  font-size: 19px;
+}
+.btn.glass {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.btn.glass:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+.coverlinks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.coverlinks button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (min-width: 821px) {
+  .cover {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .coverart {
+    position: static;
+    background: url('../art/painting.webp') 50% 22% / cover;
+  }
+  .coverwords {
+    justify-content: center;
+    padding: 32px 24px;
+  }
+  .fan {
+    margin: 30px 0;
+  }
+  .fan .card {
+    --cw: 104px;
+  }
+}
+
+/* ---------------------------------------------------------------- Tulip Book look */
+.look-book {
+  --ground: #24493d;
+  --ground-2: #15302a;
+  --panel: #1c4036;
+  --panel-2: #316553;
+  --muted: #bcd0c6;
+  --card: #fdf8ea;
+  --s0: #1d6136;
+  --s1: #b04f00;
+  --s2: #bd1a30;
+  --s3: #43297a;
+}
+.look-book .btn:not(.primary, .glass, .ghost):hover {
+  background: #3f7a66;
+}
+.look-book .btn.primary {
+  background: #c8202f;
+  border-color: #c8202f;
+}
+.look-book .btn.primary:hover {
+  background: #dd3142;
+}
+/* Green cloth, lit from above. */
+.look-book .table {
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.014) 0 2px, transparent 2px 4px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.03) 0 2px, transparent 2px 4px),
+    radial-gradient(ellipse at 50% 42%, #3a735f, #17342b 92%);
+}
+.look-book .card {
+  background: radial-gradient(ellipse at 55% 55%, #fffdf6 35%, #f4ead2);
+  border-color: #e4d7b4;
+}
+.look-book .card::before {
+  content: '';
+  position: absolute;
+  inset: 2.5px;
+  border: 1px solid #cfae62;
+  border-radius: calc(var(--cw) * 0.07);
+}
+.look-book .s0 { color: var(--s0); }
+.look-book .s1 { color: var(--s1); }
+.look-book .s2 { color: var(--s2); }
+.look-book .s3 { color: var(--s3); }
+.look-book .card .ix {
+  top: 6%;
+  left: 9%;
+  z-index: 1;
+  font-family: 'Alegreya', Georgia, serif;
+  font-weight: 800;
+  font-size: calc(var(--cw) * 0.36);
+  line-height: 0.86;
+  font-feature-settings: 'lnum';
+}
+.look-book .card .ix i {
+  font-size: 0.86em;
+  font-family: var(--body);
+}
+.look-book .card .ix.br {
+  display: none;
+}
+.look-book .card .tulip {
+  position: absolute;
+  left: 25%;
+  top: 31%;
+  width: 70%;
+  height: 63%;
+  object-fit: contain;
+}
+.look-book .card.small .tulip {
+  display: none;
+}
+.look-book .card.small .ix {
+  top: 50%;
+  left: 50%;
+  font-size: calc(var(--cw) * 0.5);
+}
+.look-book .card.trump {
+  box-shadow: 0 0 0 3px var(--gold), 0 0 16px 3px rgba(255, 205, 70, 0.6);
+}
+.look-book .card.back {
+  background: #7d1626;
+  border: 1px solid #5c0f1b;
+}
+.look-book .card.back .backart {
+  background: none;
+}
+.look-book .card.back img {
+  width: 72%;
+  height: 84%;
+  object-fit: contain;
+}
+.look-book .card.fresh {
+  animation: none;
+}
+.look-book .hand button.card:disabled {
+  filter: saturate(0.45) brightness(0.66);
+}
+.look-book .tmark {
+  background: radial-gradient(circle at 35% 30%, #ffe9ad, #edb93a 60%, #b97f12);
+  box-shadow: inset 0 0 0 3px rgba(255, 243, 200, 0.6), 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+.look-book .tmark.none {
+  background: var(--panel-2);
+}
+.look-book .mute {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+}
+
+/* Sound and movement settings */
+.soundlist {
+  list-style: none;
+  margin: 0;
+  padding: 0 !important;
+}
+.soundlist li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.soundlist .check {
+  margin: 0;
+  min-height: 44px;
+  align-items: center;
+}
+.soundlist small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.25;
+}
+.soundlist[data-off] label {
+  opacity: 0.5;
+}
+.soundlist .btn {
+  padding: 6px 14px;
+  font-size: 15px;
+}
+input[type='range'] {
+  width: 100%;
+  min-height: 36px;
+  accent-color: var(--gold);
+}
+
+/* The layer that flying cards, petals and coins cross */
+#fx {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fxitem {
+  position: absolute;
+  will-change: transform;
+}
+.petal {
+  display: block;
+  width: 15px;
+  height: 22px;
+  border-radius: 60% 60% 50% 50% / 80% 80% 30% 30%;
+  background: linear-gradient(#e0364a, #ffb9bd);
+}
+.fxwords {
+  display: block;
+  white-space: nowrap;
+  font: 26px/1 var(--title);
+  color: #ffe08a;
+  text-shadow: 0 2px 10px #000, 0 0 3px #000;
+}
+.fxwords.big {
+  font-size: 52px;
+}
+.fxwords.stamp {
+  padding: 8px 18px 10px;
+  border-radius: 6px;
+  background: #c8202f;
+  color: #fff;
+  font-size: 34px;
+  text-shadow: none;
+}
+.fxcoin {
+  display: grid;
+  place-items: center;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  font-size: 84px;
+  line-height: 1;
+  background: radial-gradient(circle at 35% 30%, #ffe9ad, #edb93a 60%, #b97f12);
+  box-shadow: inset 0 0 0 7px rgba(255, 243, 200, 0.55), 0 12px 34px rgba(0, 0, 0, 0.6);
+}
+.fxitem .card {
+  display: block;
+}
+
 /* ---------------------------------------------------------------- Invitations, open tables, shared scores */
 .reopen {
   display: flex;
@@ -1203,4 +1446,9 @@ td:first-child {
   margin: 0 auto 16px;
   border-radius: 14px;
   background: var(--panel);
+}
+.cover .reopen {
+  justify-content: center;
+  margin: 0;
+  background: rgba(12, 28, 24, 0.82);
 }

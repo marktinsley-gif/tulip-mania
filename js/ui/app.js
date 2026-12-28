@@ -7,6 +7,8 @@ import { GameController, makeSetup, SPEEDS } from './controller.js';
 import { rulesHtml } from './rules-text.js';
 import { describeEvent, resultSummary } from './text.js';
 import { DIRECT, RELEASE } from './edition.js';
+import { DEFAULT_EFFECTS, makeSound, normalizeEffects, SOUNDS, unlock } from './sounds.js';
+import { EffectsPlayer } from './effects.js';
 import { markTab, openLobby, reopen, tabRole } from './hosting.js';
 import { installed, promptInstall, stepsHtml, watchInstall } from './install.js';
 import { canShare, copyText, inviteLink, inviteText, invitedTo, markTable, share, WEBSITE } from './share.js';
@@ -16,7 +18,7 @@ import { getRoom, GuestTable, HostTable, OnlineError } from '../net/table.js';
 import { normalizeCode } from '../net/wire.js';
 import { SUIT_NAMES, SUIT_SYMBOLS } from '../engine/cards.js';
 import { capital } from './text.js';
-import { brandMark, dockHtml, esc, placeTableHtml, setRenderTrump, headerHtml, heroSvg, ledgerHtml, marketHtml, pileHtml, resultsHtml, seatHtml, trickHtml } from './view.js';
+import { brandMark, coverHtml, dockHtml, esc, placeTableHtml, setRenderTrump, headerHtml, ledgerHtml, marketHtml, pileHtml, resultsHtml, seatHtml, trickHtml } from './view.js';
 
 // Each edition keeps its own saved game and settings.
 const SAVE_KEY = RELEASE ? 'tulip-mania/release/save/v1' : 'tulip-mania/save/v1';
@@ -35,7 +37,10 @@ const DEFAULT_PREFS = {
   rules: { ...DEFAULT_RULES },
   table: { speed: 'normal', pauseAfterDay: false, openHands: false },
   lastCode: '',
+  effects: { ...DEFAULT_EFFECTS },
 };
+
+// The Tulip Book look, the sounds and the animations are in the playtest edition for now.
 
 const app = document.getElementById('app');
 const dialogRoot = document.getElementById('dialog-root');
@@ -53,6 +58,10 @@ if (RELEASE) {
   // The friends edition plays the agreed rules, with only the game length to choose, and no testing tools.
   prefs = { ...prefs, spectate: false, rules: { ...DEFAULT_RULES, gameLength: prefs.rules.gameLength ?? DEFAULT_RULES.gameLength }, table: { ...prefs.table, openHands: false } };
 }
+
+prefs.effects = normalizeEffects(prefs.effects);
+/** @type {EffectsPlayer | null} */
+const effects = new EffectsPlayer(() => prefs.effects);
 
 /** @type {any} The game on screen: a GameController, or a GuestTable on a friend's device. */
 let ctl = null;
@@ -109,6 +118,7 @@ function persist() {
 // ------------------------------------------------------------------ start screen
 
 function renderHome() {
+  effects.reset();
   screen = 'home';
   document.title = 'Tulip Mania';
   const saved = loadJson(SAVE_KEY, null);
@@ -118,15 +128,13 @@ function renderHome() {
   const levelOptions = (cur) => Object.entries(BOT_LEVELS).map(([k, v]) => opt(k, v.label, cur)).join('');
   app.innerHTML = `
   <div class="home">
-    <section class="hero">
-      ${heroSvg()}
-      <div class="words">
-        <h1>Tulip Mania</h1>
-        <p>A trick-taking deck-builder for four speculators, played with a standard deck. Win days in a row to ride the boom, buy better bulbs and let weak ones rot, before the market crashes.</p>
-      </div>
-    </section>
-    ${saved?.online ? reopenHtml('Your online game isn’t finished.', saved.online.code, 'resume', 'Carry on with it') : ''}
-    ${lobby ? reopenHtml('Your table is still open to friends.', lobby.code, 'reopen-lobby', 'Go back to it') : ''}
+    ${coverHtml({
+      resume: Boolean(saved) && !saved.online,
+      tables:
+        (saved?.online ? reopenHtml('Your online game isn’t finished.', saved.online.code, 'resume', 'Carry on with it') : '') +
+        (lobby ? reopenHtml('Your table is still open to friends.', lobby.code, 'reopen-lobby', 'Go back to it') : ''),
+      install: DIRECT && !installed(),
+    })}
     <form class="setup${RELEASE ? ' release' : ''}" id="setup-form" novalidate>
       <div class="box">
         <h2>Players</h2>
@@ -243,6 +251,12 @@ function renderHome() {
     readForm();
     startGame(readSeed());
   });
+}
+
+/** Scroll the start screen to one of its parts. */
+function showPart(id) {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.getElementById(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
 }
 
 function reopenHtml(words, code, act, label) {
@@ -669,6 +683,7 @@ function launch(save, gameId = undefined) {
 }
 
 function showGameShell() {
+  effects.reset();
   screen = 'game';
   document.title = 'Tulip Mania';
   app.innerHTML = `<div class="shell">
@@ -702,8 +717,9 @@ function patch(id, html) {
 
 function renderGame() {
   if (!ctl || screen !== 'game') return;
+  effects.before();
   setRenderTrump(ctl.visibleState.trump);
-  patch('hdr', headerHtml(ctl));
+  patch('hdr', headerHtml(ctl, !prefs.effects.sound));
   patch('netbar', netbarHtml());
   const flashing = ctl.trumpFlashUntil > Date.now();
   // Shown for a few seconds, and until the first card of the day it applies to is played.
@@ -724,7 +740,7 @@ function renderGame() {
   if (ctl.online === 'guest' && ctl.lastError) errorText = '';
   if (ctl.isOver && !ctl.resultsShown) {
     ctl.resultsShown = true;
-    setTimeout(showResults, 900);
+    setTimeout(showResults, effects.moves ? 2600 : 900);
   }
 }
 
@@ -736,14 +752,17 @@ function followBannerHtml() {
 function trumpBannerHtml(c) {
   const t = c.state.trump;
   const words = t === null ? 'No trumps now' : `${capital(SUIT_NAMES[t])} are now trumps`;
-  return `<div class="trumpnews" role="status"><span class="tmark${t !== null && (t === 1 || t === 2) ? ' red' : ''}" aria-hidden="true">${t === null ? '–' : SUIT_SYMBOLS[t]}</span><b>${esc(words)}</b></div>`;
+  return `<div class="trumpnews" role="status"><span class="tmark s${t}${t !== null && (t === 1 || t === 2) ? ' red' : ''}" aria-hidden="true">${t === null ? '–' : SUIT_SYMBOLS[t]}</span><b>${esc(words)}</b></div>`;
 }
 
 /** Read new ledger lines aloud for screen readers. */
 function announce() {
   const log = ctl.state.log;
   const fresh = log.slice(lastAnnounced);
+  // A game that has just been loaded has a history already: only new events are heard and seen.
+  const loaded = lastAnnounced === 0 && log.some((e) => e?.type === 'play');
   lastAnnounced = log.length;
+  effects.after(loaded ? [] : fresh, ctl);
   const s = ctl.visibleState;
   const lines = fresh.map((e) => describeEvent(e, s, ctl.you)?.text).filter(Boolean);
   if (lines.length) live.textContent = lines.slice(-4).join(' ');
@@ -843,7 +862,7 @@ function showMenu() {
     showDialog(
       'Menu',
       `<p>You’re playing at ${esc(ctl.hostName)}’s table (code ${esc(table.code)}). ${esc(ctl.hostName)}’s device runs the game and sets the pace.</p>
-      <div class="row"><button class="btn" data-act="newgame">Leave the table</button></div>`,
+      <div class="row"><button class="btn" data-act="effects">Sound and movement</button><button class="btn" data-act="newgame">Leave the table</button></div>`,
     );
     return;
   }
@@ -855,6 +874,7 @@ function showMenu() {
     `<div class="field"><label for="m-speed">Computer speed</label><select id="m-speed">${Object.entries(SPEEDS).map(([k, v]) => opt(k, v)).join('')}</select></div>
     ${host ? '' : `<label class="check"><input type="checkbox" id="m-pause"${t.pauseAfterDay ? ' checked' : ''}><span>Pause after each day until I press Next day</span></label>`}
     ${RELEASE || host ? '' : `<label class="check"><input type="checkbox" id="m-open"${t.openHands ? ' checked' : ''}><span>Show everyone's hands</span></label>`}
+    <button class="btn" data-act="effects">Sound and movement</button>
     <p class="muted">${host ? `You’re hosting table ${esc(table.code)}. Your device runs the game, so keep this window open. If it closes, open Tulip Mania again and choose Carry on with it: your friends get their own seats back. ` : ''}${RELEASE ? '' : `Deal number ${esc(ctl.setup.seed)}. `}Your game is saved in this browser as you play.</p>
     <div class="row">
       ${host ? '<button class="btn" data-act="again">New game at this table</button>' : '<button class="btn" data-act="restart">Replay this deal</button>'}
@@ -872,6 +892,38 @@ function showMenu() {
     ctl.updateSettings(tableSettings);
   };
   ['m-speed', 'm-pause', 'm-open'].forEach((id) => document.getElementById(id)?.addEventListener('change', onTable));
+}
+
+/** The settings for sound and movement, with a switch and a sample for each sound. */
+function showEffects() {
+  const e = prefs.effects;
+  const rows = Object.entries(SOUNDS)
+    .map(
+      ([id, s]) => `<li><label class="check"><input type="checkbox" id="snd-${id}" data-sound="${id}"${(e.sounds[id] ?? s.on) ? ' checked' : ''}><span><b>${esc(s.label)}</b><small>${esc(s.hint)}</small></span></label><button type="button" class="btn ghost" data-act="hear" data-sound="${id}" aria-label="Hear: ${esc(s.label)}">Hear it</button></li>`,
+    )
+    .join('');
+  showDialog(
+    'Sound and movement',
+    `<label class="check"><input type="checkbox" id="fx-sound"${e.sound ? ' checked' : ''}><span>Sound</span></label>
+    <div class="field"><label for="fx-volume">Volume</label><input type="range" id="fx-volume" min="0" max="100" step="5" value="${e.volume}"></div>
+    <label class="check"><input type="checkbox" id="fx-motion"${e.motion ? ' checked' : ''}><span>Moving cards, petals and coins</span></label>
+    <h3>Choose your sounds</h3>
+    <ul class="soundlist" id="soundlist"${e.sound ? '' : ' data-off'}>${rows}</ul>`,
+  );
+  const body = document.querySelector('#dlg .dlg-body');
+  body.addEventListener('input', () => {
+    /** @type {Record<string, boolean>} */
+    const sounds = {};
+    for (const id of Object.keys(SOUNDS)) sounds[id] = checked(`snd-${id}`);
+    prefs.effects = normalizeEffects({ sound: checked('fx-sound'), volume: Number(val('fx-volume')), motion: checked('fx-motion'), sounds });
+    document.getElementById('soundlist').toggleAttribute('data-off', !prefs.effects.sound);
+    effectsChanged();
+  });
+}
+
+function effectsChanged() {
+  saveJson(PREFS_KEY, prefs);
+  if (ctl && screen === 'game') patch('hdr', headerHtml(ctl, !prefs.effects.sound));
 }
 
 function showPile(seat) {
@@ -896,6 +948,8 @@ async function copyRecord() {
 }
 
 // ------------------------------------------------------------------ input
+
+if (effects) ['pointerdown', 'keydown', 'click'].forEach((type) => document.addEventListener(type, unlock, true));
 
 document.addEventListener('click', (e) => {
   const el = /** @type {HTMLElement} */ (e.target).closest('[data-act]');
@@ -925,6 +979,17 @@ document.addEventListener('click', (e) => {
       return send({ type: 'chooseTrump', player: you, suit: Number(el.getAttribute('data-suit')) });
     case 'continue':
       return ctl?.continue();
+    case 'effects':
+      return showEffects();
+    case 'hear':
+      return makeSound(el.getAttribute('data-sound'), prefs.effects.volume || DEFAULT_EFFECTS.volume, 3);
+    case 'mute':
+      prefs.effects = { ...prefs.effects, sound: !prefs.effects.sound };
+      return effectsChanged();
+    case 'to-online':
+      return showPart('online-box');
+    case 'to-settings':
+      return showPart('setup-form');
     case 'rules':
       return showRules();
     case 'menu':
@@ -1071,7 +1136,7 @@ function start(data) {
 
 if (DIRECT) {
   watchInstall(() => {
-    document.querySelector('[data-act="install"]')?.remove();
+    document.querySelectorAll('[data-act="install"]').forEach((b) => b.remove());
     if (screen === 'home') closeDialog();
   });
 }

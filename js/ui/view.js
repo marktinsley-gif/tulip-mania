@@ -1,7 +1,7 @@
 // HTML for each part of the game screen. Every function returns a string;
 // app.js puts them on the page and wires up the buttons.
 
-import { cardName, isRedSuit, rankLabel, rankOf, SUIT_NAMES, SUIT_SYMBOLS, suitOf } from '../engine/cards.js';
+import { cardName, isRedSuit, cardOf, rankLabel, rankOf, SUIT_NAMES, SUIT_SYMBOLS, suitOf } from '../engine/cards.js';
 import { buyChoiceCount, deckSize, handCount, legalPlays, marketDeckCount } from '../engine/game.js';
 import { BOT_LEVELS } from '../ai/bots.js';
 import { ORDINALS, capital, endReasonText, ledgerDays, marketSlotLabels, powerHint, promptFor } from './text.js';
@@ -30,49 +30,50 @@ export function tulipSvg({ petal = '#ef3b55', light = '#ff8a9a', stem = '#3f9e5a
 
 export const brandMark = `<svg viewBox="-24 -52 48 92" aria-hidden="true">${tulipSvg({ flame: true })}</svg>`;
 
-/** The hero illustration for the start screen: a tulip field at dusk, with a windmill on the right. */
-export function heroSvg() {
-  const rows = [
-    { y: 430, n: 17, s: 0.5, colours: ['#ef3b55', '#f5c542', '#ffffff'], fade: 0.7 },
-    { y: 490, n: 14, s: 0.72, colours: ['#f5c542', '#ef3b55', '#ff7a2f'], fade: 0.88 },
-    { y: 575, n: 10, s: 1, colours: ['#ef3b55', '#ffffff', '#ef3b55', '#f5c542'], fade: 1 },
-  ];
-  const tulips = rows
-    .map((r, ri) =>
-      Array.from({ length: r.n }, (_, i) => {
-        const x = ((i + 0.5 + (ri % 2) * 0.4) / r.n) * 1400;
-        const petal = r.colours[i % r.colours.length];
-        const white = petal === '#ffffff';
-        const lean = ((i * 37 + ri * 11) % 9) - 4;
-        return `<g transform="translate(${x.toFixed(0)} ${r.y}) scale(${r.s}) rotate(${lean})" opacity="${r.fade}">${tulipSvg({
-          petal,
-          light: white ? '#ffd6dd' : 'rgba(255,255,255,.4)',
-          flame: white,
-        })}</g>`;
-      }).join(''),
-    )
+/**
+ * The painting cover for the start screen: Thornton's tulips of 1807,
+ * with four cards and the main buttons. Play submits the settings form below it.
+ * @param {{ resume?: boolean, tables?: string, install?: boolean }} [o] whether there is a game to resume,
+ *   the online tables to go back to (HTML), and whether to offer installing
+ */
+export function coverHtml({ resume = false, tables = '', install = false } = {}) {
+  const back = resume || Boolean(tables); // something to go back to comes first
+  const fan = [
+    [3, 13],
+    [2, 14],
+    [1, 12],
+    [0, 11],
+  ]
+    .map(([suit, rank]) => cardHtml(cardOf(suit, rank), { trump: null }))
     .join('');
-  return `<svg class="field" viewBox="0 0 1400 660" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <circle cx="1180" cy="150" r="54" fill="#ffe7a8" opacity=".9"/>
-    <path d="M0 400 C240 372 480 392 740 378 C980 366 1180 384 1400 372 V660 H0Z" fill="#1b4a3a"/>
-    <g transform="translate(1040 300)">
-      <path d="M-22 90 L-14 0 H14 L22 90Z" fill="#0b1d4a"/>
-      <path d="M-16 4 L0 -16 L16 4Z" fill="#0b1d4a"/>
-      <g stroke="#0b1d4a" stroke-width="7" stroke-linecap="round"><path d="M0 -4 L-58 -54 M0 -4 L58 -54 M0 -4 L-58 46 M0 -4 L58 46"/></g>
-      <g fill="#0b1d4a" opacity=".55"><path d="M-10 -16 L-54 -56 L-44 -64 L-2 -24Z M10 -16 L54 -56 L44 -64 L2 -24Z M-10 0 L-54 40 L-44 48 L-2 8Z M10 0 L54 40 L44 48 L2 8Z"/></g>
-    </g>
-    <path d="M0 450 C300 432 600 456 940 442 C1140 434 1300 446 1400 440 V660 H0Z" fill="#225a43"/>
-    <path d="M0 520 C340 506 700 526 1040 512 C1220 506 1340 514 1400 510 V660 H0Z" fill="#2a6b4e"/>
-    ${tulips}
-  </svg>`;
+  return `<section class="cover">
+    <div class="coverart" aria-hidden="true"></div>
+    <div class="coverwords">
+      <div class="covertitle"><h1>Tulip Mania</h1><p>Haarlem, 1637</p></div>
+      <div class="fan" aria-hidden="true">${fan}</div>
+      <div class="coverbtns">
+        ${tables}
+        ${resume ? '<button type="button" class="btn primary" data-act="resume">Resume your game</button>' : ''}
+        <button type="submit" form="setup-form" class="btn ${back ? 'glass' : 'primary'}">${back ? 'New game' : 'Play'}</button>
+        <button type="button" class="btn glass" data-act="to-online">Play with friends</button>
+        <div class="coverlinks"><button type="button" data-act="rules">How to play</button><button type="button" data-act="effects">Sound</button><button type="button" data-act="to-settings">Game settings</button>${install ? '<button type="button" data-act="install">Install as an app</button>' : ''}</div>
+      </div>
+    </div>
+  </section>`;
 }
 
-const backArt = `<svg viewBox="-24 -52 48 92" aria-hidden="true">${tulipSvg({ petal: '#ffffff', light: '#cfdcff', stem: '#ffffff' })}</svg>`;
-
-const courtArt = (suit) =>
-  `<svg viewBox="-24 -52 48 92" aria-hidden="true">${tulipSvg({ petal: '#ffffff', light: isRedSuit(suit) ? '#ffc2cc' : '#cfd3dc', stem: '#ffffff' })}</svg>`;
-
 // --------------------------------------------------------------- Cards
+
+// The Tulip Book look: each suit is one colour family of painted tulips,
+// cut from Weinmann's Phytanthoza iconographia of 1745. Sources and scripts: art/README.md.
+const TULIPS = [
+  ['c1', 'c3', 'c4', 'c2'],
+  ['d2', 'd1', 'd3', 'd5'],
+  ['h1', 'h3', 'h5', 'h4'],
+  ['s1', 's2', 's3', 's5'],
+];
+/** Ace, King, Queen and Jack each have a tulip to themselves; the number cards share them in turn. */
+const tulipFor = (suit, rank) => `art/cards/${TULIPS[suit][rank >= 11 ? 14 - rank : rank % 4]}.webp`;
 
 /** The trump suit that cards are marked with while drawing the screen. */
 let renderTrump = null;
@@ -93,24 +94,27 @@ export function cardHtml(card, o = {}) {
   const sym = SUIT_SYMBOLS[suit];
   const trump = o.trump !== undefined ? o.trump : renderTrump;
   const isTrump = trump !== null && suit === trump;
-  const cls = ['card', isRedSuit(suit) ? 'red' : '', o.small ? 'small' : '', isTrump ? 'trump' : '', o.cls ?? ''].filter(Boolean).join(' ');
-  const centre = rank >= 11 ? `<span class="court">${courtArt(suit)}<b>${r}</b></span>` : `<span class="pip">${sym}</span>`;
+  const cls = ['card', isRedSuit(suit) ? 'red' : '', `s${suit}`, o.small ? 'small' : '', isTrump ? 'trump' : '', o.cls ?? ''].filter(Boolean).join(' ');
+  const centre = `<img class="tulip" src="${tulipFor(suit, rank)}" alt="" draggable="false">`;
   const face = `<span class="ix">${r}<i>${sym}</i></span>${centre}<span class="ix br">${r}<i>${sym}</i></span>`;
   const label = esc(cardName(card) + (isTrump ? ', trump' : ''));
   const title = o.title ? ` title="${esc(o.title)}"` : '';
   if (o.action) {
     return `<button type="button" class="${cls}" data-act="${o.action}" data-card="${card}" ${o.extra ?? ''} aria-label="${label}"${title}${o.enabled === false ? ' disabled' : ''}>${face}</button>`;
   }
-  return `<span class="${cls}" role="img" aria-label="${label}"${title}>${face}</span>`;
+  return `<span class="${cls}" data-card="${card}" role="img" aria-label="${label}"${title}>${face}</span>`;
 }
 
 export function cardBackHtml(small = false) {
-  return `<span class="card back${small ? ' small' : ''}" role="img" aria-label="Face-down card"><span class="backart">${backArt}</span></span>`;
+  return `<span class="card back${small ? ' small' : ''}" role="img" aria-label="Face-down card"><span class="backart"><img src="art/cards/back.webp" alt=""></span></span>`;
 }
 
 // --------------------------------------------------------------- Header
 
-export function headerHtml(ctl) {
+const speaker = (off) =>
+  `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500Z" fill="currentColor"/>${off ? '<path d="m16 9 5 6m0-6-5 6"/>' : '<path d="M15.500 9a4 4 0 0 1 0 6m2.500-8.500a8 8 0 0 1 0 11"/>'}</svg>`;
+
+export function headerHtml(ctl, muted = false) {
   const s = ctl.visibleState;
   const left = marketDeckCount(s);
   const plural = (n) => `${n} bulb${n === 1 ? '' : 's'}`;
@@ -131,6 +135,7 @@ export function headerHtml(ctl) {
       <span class="chip trump">${s.trump === null ? 'No trumps' : `<span class="s" aria-hidden="true">${SUIT_SYMBOLS[s.trump]}</span>${esc(capital(SUIT_NAMES[s.trump]))} are trumps`}</span>
     </div>
     <div class="row">
+      <button class="btn ghost mute" data-act="mute" aria-pressed="${muted}" aria-label="Sound" title="Turn sound ${muted ? 'on' : 'off'}">${speaker(muted)}</button>
       <button class="btn ghost" data-act="rules">Rules</button>
       <button class="btn ghost" data-act="menu">Menu</button>
     </div>`;
@@ -204,7 +209,7 @@ export function trickHtml(ctl) {
   const token =
     shownTrump === null
       ? `<span class="tmark none" aria-label="No trumps">–</span><b>No trumps</b>`
-      : `<span class="tmark${isRedSuit(shownTrump) ? ' red' : ''}" aria-hidden="true">${SUIT_SYMBOLS[shownTrump]}</span><b>${esc(capital(SUIT_NAMES[shownTrump]))}</b>`;
+      : `<span class="tmark s${shownTrump}${isRedSuit(shownTrump) ? ' red' : ''}" aria-hidden="true">${SUIT_SYMBOLS[shownTrump]}</span><b>${esc(capital(SUIT_NAMES[shownTrump]))}</b>`;
   const led = ledSuit === null ? '' : `<small>${SUIT_SYMBOLS[ledSuit]} led</small>`;
   const label = shownTrump === null ? 'No trumps' : `Trumps: ${SUIT_NAMES[shownTrump]}`;
   const flash = ctl.trumpFlashUntil > Date.now() ? ' flash' : '';
@@ -243,7 +248,7 @@ export function dockHtml(ctl, errorText) {
       `<div class="choices" role="group" aria-label="Choose trumps">${[0, 1, 2, 3]
         .map(
           (suit) =>
-            `<button class="suitbtn${isRedSuit(suit) ? ' red' : ''}" data-act="trump" data-suit="${suit}" aria-pressed="${s.trump === suit}">${SUIT_SYMBOLS[suit]}<small>${SUIT_NAMES[suit]}${s.trump === suit ? ' (now)' : ''}</small></button>`,
+            `<button class="suitbtn s${suit}${isRedSuit(suit) ? ' red' : ''}" data-act="trump" data-suit="${suit}" aria-pressed="${s.trump === suit}">${SUIT_SYMBOLS[suit]}<small>${SUIT_NAMES[suit]}${s.trump === suit ? ' (now)' : ''}</small></button>`,
         )
         .join('')}</div>`,
     );

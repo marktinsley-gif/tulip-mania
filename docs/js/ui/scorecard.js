@@ -1,6 +1,6 @@
 // The final scores as something to send to friends: a short text and a picture.
 
-import { DELFT } from './palette.js';
+import { CLOTH } from './palette.js';
 import { tulipSvg } from './view.js';
 
 /** What a finished game's scores say, without anything drawn. */
@@ -63,9 +63,9 @@ export async function drawScores(canvas, state) {
   canvas.width = W;
   canvas.height = H;
   const c = canvas.getContext('2d');
-  c.fillStyle = DELFT.ground;
+  c.fillStyle = CLOTH.ground;
   c.fillRect(0, 0, W, H);
-  c.strokeStyle = DELFT.gold;
+  c.strokeStyle = CLOTH.gold;
   c.lineWidth = 4;
   c.strokeRect(30, 30, W - 60, H - 60);
   if (tulip) {
@@ -74,48 +74,48 @@ export async function drawScores(canvas, state) {
   }
   c.textAlign = 'center';
   c.textBaseline = 'alphabetic';
-  c.fillStyle = DELFT.ink;
+  c.fillStyle = CLOTH.ink;
   c.font = `96px ${title}`;
   c.fillText('Tulip Mania', W / 2, 186);
-  c.fillStyle = DELFT.muted;
+  c.fillStyle = CLOTH.muted;
   c.font = `400 38px ${body}`;
   c.fillText(s.days, W / 2, 246);
   let size = 54;
   do c.font = `700 ${size}px ${body}`;
   while (c.measureText(s.head).width > W - 160 && --size > 32);
-  c.fillStyle = DELFT.gold;
+  c.fillStyle = CLOTH.gold;
   c.fillText(fit(c, s.head, W - 160), W / 2, 360);
 
   const top = Math.max(1, ...s.rows.map((r) => r.score));
   s.rows.forEach((r, n) => {
     const y = 420 + n * 134;
-    c.fillStyle = DELFT.panel;
+    c.fillStyle = CLOTH.panel;
     c.beginPath();
     c.roundRect(84, y, W - 168, 112, 20);
     c.fill();
     c.textAlign = 'left';
-    c.fillStyle = r.win ? DELFT.gold : DELFT.muted;
+    c.fillStyle = r.win ? CLOTH.gold : CLOTH.muted;
     c.font = `700 50px ${body}`;
     c.fillText(String(r.place), 118, y + 62);
-    c.fillStyle = DELFT.ink;
+    c.fillStyle = CLOTH.ink;
     c.fillText(fit(c, r.name, 640), 180, y + 62);
     c.fillStyle = 'rgba(255,255,255,.12)';
     c.beginPath();
     c.roundRect(180, y + 80, 640, 12, 6);
     c.fill();
     if (r.score > 0) {
-      c.fillStyle = r.win ? DELFT.gold : DELFT.tulip;
+      c.fillStyle = r.win ? CLOTH.gold : CLOTH.tulip;
       c.beginPath();
       c.roundRect(180, y + 80, Math.max(12, (640 * r.score) / top), 12, 6);
       c.fill();
     }
     c.textAlign = 'right';
-    c.fillStyle = r.win ? DELFT.gold : DELFT.ink;
+    c.fillStyle = r.win ? CLOTH.gold : CLOTH.ink;
     c.font = `700 64px ${body}`;
     c.fillText(String(r.score), W - 118, y + 78);
   });
   c.textAlign = 'center';
-  c.fillStyle = DELFT.muted;
+  c.fillStyle = CLOTH.muted;
   c.font = `400 34px ${body}`;
   c.fillText('marktinsley-gif.github.io/tulip-mania', W / 2, 1006);
   canvas.setAttribute('role', 'img');
