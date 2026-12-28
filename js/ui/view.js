@@ -30,49 +30,14 @@ export function tulipSvg({ petal = '#ef3b55', light = '#ff8a9a', stem = '#3f9e5a
 
 export const brandMark = `<svg viewBox="-24 -52 48 92" aria-hidden="true">${tulipSvg({ flame: true })}</svg>`;
 
-/** The hero illustration for the start screen: a tulip field at dusk, with a windmill on the right. */
-export function heroSvg() {
-  const rows = [
-    { y: 430, n: 17, s: 0.5, colours: ['#ef3b55', '#f5c542', '#ffffff'], fade: 0.7 },
-    { y: 490, n: 14, s: 0.72, colours: ['#f5c542', '#ef3b55', '#ff7a2f'], fade: 0.88 },
-    { y: 575, n: 10, s: 1, colours: ['#ef3b55', '#ffffff', '#ef3b55', '#f5c542'], fade: 1 },
-  ];
-  const tulips = rows
-    .map((r, ri) =>
-      Array.from({ length: r.n }, (_, i) => {
-        const x = ((i + 0.5 + (ri % 2) * 0.4) / r.n) * 1400;
-        const petal = r.colours[i % r.colours.length];
-        const white = petal === '#ffffff';
-        const lean = ((i * 37 + ri * 11) % 9) - 4;
-        return `<g transform="translate(${x.toFixed(0)} ${r.y}) scale(${r.s}) rotate(${lean})" opacity="${r.fade}">${tulipSvg({
-          petal,
-          light: white ? '#ffd6dd' : 'rgba(255,255,255,.4)',
-          flame: white,
-        })}</g>`;
-      }).join(''),
-    )
-    .join('');
-  return `<svg class="field" viewBox="0 0 1400 660" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <circle cx="1180" cy="150" r="54" fill="#ffe7a8" opacity=".9"/>
-    <path d="M0 400 C240 372 480 392 740 378 C980 366 1180 384 1400 372 V660 H0Z" fill="#1b4a3a"/>
-    <g transform="translate(1040 300)">
-      <path d="M-22 90 L-14 0 H14 L22 90Z" fill="#0b1d4a"/>
-      <path d="M-16 4 L0 -16 L16 4Z" fill="#0b1d4a"/>
-      <g stroke="#0b1d4a" stroke-width="7" stroke-linecap="round"><path d="M0 -4 L-58 -54 M0 -4 L58 -54 M0 -4 L-58 46 M0 -4 L58 46"/></g>
-      <g fill="#0b1d4a" opacity=".55"><path d="M-10 -16 L-54 -56 L-44 -64 L-2 -24Z M10 -16 L54 -56 L44 -64 L2 -24Z M-10 0 L-54 40 L-44 48 L-2 8Z M10 0 L54 40 L44 48 L2 8Z"/></g>
-    </g>
-    <path d="M0 450 C300 432 600 456 940 442 C1140 434 1300 446 1400 440 V660 H0Z" fill="#225a43"/>
-    <path d="M0 520 C340 506 700 526 1040 512 C1220 506 1340 514 1400 510 V660 H0Z" fill="#2a6b4e"/>
-    ${tulips}
-  </svg>`;
-}
-
 /**
- * The painting cover for the start screen (playtest edition): Thornton's tulips of 1807,
+ * The painting cover for the start screen: Thornton's tulips of 1807,
  * with four cards and the main buttons. Play submits the settings form below it.
- * @param {boolean} hasSaved whether there is a game to resume
+ * @param {{ resume?: boolean, tables?: string, install?: boolean }} [o] whether there is a game to resume,
+ *   the online tables to go back to (HTML), and whether to offer installing
  */
-export function coverHtml(hasSaved) {
+export function coverHtml({ resume = false, tables = '', install = false } = {}) {
+  const back = resume || Boolean(tables); // something to go back to comes first
   const fan = [
     [3, 13],
     [2, 14],
@@ -87,23 +52,19 @@ export function coverHtml(hasSaved) {
       <div class="covertitle"><h1>Tulip Mania</h1><p>Haarlem, 1637</p></div>
       <div class="fan" aria-hidden="true">${fan}</div>
       <div class="coverbtns">
-        ${hasSaved ? '<button type="button" class="btn primary" data-act="resume">Resume your game</button>' : ''}
-        <button type="submit" form="setup-form" class="btn ${hasSaved ? 'glass' : 'primary'}">${hasSaved ? 'New game' : 'Play'}</button>
+        ${tables}
+        ${resume ? '<button type="button" class="btn primary" data-act="resume">Resume your game</button>' : ''}
+        <button type="submit" form="setup-form" class="btn ${back ? 'glass' : 'primary'}">${back ? 'New game' : 'Play'}</button>
         <button type="button" class="btn glass" data-act="to-online">Play with friends</button>
-        <div class="coverlinks"><button type="button" data-act="rules">How to play</button><button type="button" data-act="effects">Sound</button><button type="button" data-act="to-settings">Game settings</button></div>
+        <div class="coverlinks"><button type="button" data-act="rules">How to play</button><button type="button" data-act="effects">Sound</button><button type="button" data-act="to-settings">Game settings</button>${install ? '<button type="button" data-act="install">Install as an app</button>' : ''}</div>
       </div>
     </div>
   </section>`;
 }
 
-const backArt = `<svg viewBox="-24 -52 48 92" aria-hidden="true">${tulipSvg({ petal: '#ffffff', light: '#cfdcff', stem: '#ffffff' })}</svg>`;
-
-const courtArt = (suit) =>
-  `<svg viewBox="-24 -52 48 92" aria-hidden="true">${tulipSvg({ petal: '#ffffff', light: isRedSuit(suit) ? '#ffc2cc' : '#cfd3dc', stem: '#ffffff' })}</svg>`;
-
 // --------------------------------------------------------------- Cards
 
-// The Tulip Book look (playtest edition): each suit is one colour family of painted tulips,
+// The Tulip Book look: each suit is one colour family of painted tulips,
 // cut from Weinmann's Phytanthoza iconographia of 1745. Sources and scripts: art/README.md.
 const TULIPS = [
   ['c1', 'c3', 'c4', 'c2'],
@@ -134,7 +95,7 @@ export function cardHtml(card, o = {}) {
   const trump = o.trump !== undefined ? o.trump : renderTrump;
   const isTrump = trump !== null && suit === trump;
   const cls = ['card', isRedSuit(suit) ? 'red' : '', `s${suit}`, o.small ? 'small' : '', isTrump ? 'trump' : '', o.cls ?? ''].filter(Boolean).join(' ');
-  const centre = !RELEASE ? `<img class="tulip" src="${tulipFor(suit, rank)}" alt="" draggable="false">` : rank >= 11 ? `<span class="court">${courtArt(suit)}<b>${r}</b></span>` : `<span class="pip">${sym}</span>`;
+  const centre = `<img class="tulip" src="${tulipFor(suit, rank)}" alt="" draggable="false">`;
   const face = `<span class="ix">${r}<i>${sym}</i></span>${centre}<span class="ix br">${r}<i>${sym}</i></span>`;
   const label = esc(cardName(card) + (isTrump ? ', trump' : ''));
   const title = o.title ? ` title="${esc(o.title)}"` : '';
@@ -145,7 +106,7 @@ export function cardHtml(card, o = {}) {
 }
 
 export function cardBackHtml(small = false) {
-  return `<span class="card back${small ? ' small' : ''}" role="img" aria-label="Face-down card"><span class="backart">${RELEASE ? backArt : '<img src="art/cards/back.webp" alt="">'}</span></span>`;
+  return `<span class="card back${small ? ' small' : ''}" role="img" aria-label="Face-down card"><span class="backart"><img src="art/cards/back.webp" alt=""></span></span>`;
 }
 
 // --------------------------------------------------------------- Header
@@ -174,7 +135,7 @@ export function headerHtml(ctl, muted = false) {
       <span class="chip trump">${s.trump === null ? 'No trumps' : `<span class="s" aria-hidden="true">${SUIT_SYMBOLS[s.trump]}</span>${esc(capital(SUIT_NAMES[s.trump]))} are trumps`}</span>
     </div>
     <div class="row">
-      ${RELEASE ? '' : `<button class="btn ghost mute" data-act="mute" aria-pressed="${muted}" aria-label="Sound" title="Turn sound ${muted ? 'on' : 'off'}">${speaker(muted)}</button>`}
+      <button class="btn ghost mute" data-act="mute" aria-pressed="${muted}" aria-label="Sound" title="Turn sound ${muted ? 'on' : 'off'}">${speaker(muted)}</button>
       <button class="btn ghost" data-act="rules">Rules</button>
       <button class="btn ghost" data-act="menu">Menu</button>
     </div>`;
@@ -409,16 +370,18 @@ export function resultsHtml(ctl) {
 function resultButtons(ctl) {
   if (ctl.online === 'guest') {
     return `<p class="muted">If ${esc(ctl.hostName || 'the host')} starts another game at this table, it will open here.</p>
-    <div class="row" style="margin-top:18px"><button class="btn" data-act="newgame">Leave the table</button></div>`;
+    <div class="row" style="margin-top:18px"><button class="btn primary" data-act="share-scores">Share the scores</button><button class="btn" data-act="newgame">Leave the table</button></div>`;
   }
   if (ctl.online === 'host') {
     return `<div class="row" style="margin-top:18px">
       <button class="btn primary" data-act="again">Play again at this table</button>
+      <button class="btn" data-act="share-scores">Share the scores</button>
       <button class="btn" data-act="newgame">Close the table</button>
     </div>`;
   }
   return `<div class="row" style="margin-top:18px">
       <button class="btn primary" data-act="again">Play again</button>
+      <button class="btn" data-act="share-scores">Share the scores</button>
       <button class="btn" data-act="newgame">${RELEASE ? 'Main screen' : 'Change settings'}</button>
       ${RELEASE ? '' : '<button class="btn ghost" data-act="copyrecord">Copy game record</button>'}
     </div>`;

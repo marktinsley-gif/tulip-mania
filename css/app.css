@@ -156,33 +156,6 @@ h3 {
   right: 7%;
   transform: rotate(180deg);
 }
-.card .pip {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: calc(var(--cw) * 0.5);
-}
-.card .court {
-  position: absolute;
-  inset: 22% 20%;
-  border-radius: 6px;
-  background: currentColor;
-  display: grid;
-  place-items: center;
-}
-.card .court svg {
-  width: 70%;
-  height: 70%;
-}
-.card .court b {
-  position: absolute;
-  bottom: 4%;
-  font-family: var(--title);
-  font-weight: 400;
-  font-size: calc(var(--cw) * 0.2);
-  color: var(--card);
-}
 .card.back {
   background: #fff;
   border: calc(var(--cw) * 0.06) solid #fff;
@@ -205,10 +178,6 @@ h3 {
   display: none;
 }
 /* Small cards show only a large corner index. */
-.card.small .pip,
-.card.small .court {
-  display: none;
-}
 .card.small .ix {
   top: 50%;
   left: 50%;
@@ -829,34 +798,6 @@ button.card:disabled {
 .home {
   min-height: 100%;
 }
-.hero {
-  position: relative;
-  min-height: clamp(400px, 58vh, 560px);
-  overflow: hidden;
-  background: linear-gradient(180deg, #0b1d4a 0%, #1f4192 55%, #2a6b4e 55%);
-}
-.hero svg.field {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.hero .words {
-  position: relative;
-  padding: clamp(24px, 6vw, 56px) max(16px, 5vw) 0;
-  max-width: 760px;
-}
-.hero h1 {
-  font-size: clamp(40px, 7vw, 64px);
-}
-.hero p {
-  font-size: 18px;
-  max-width: 34em;
-  margin: 10px 0 0;
-  color: #e3e9fb;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
-}
 .setup {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
@@ -1163,7 +1104,7 @@ td:first-child {
   margin: 10px 0 4px;
 }
 
-/* ---------------------------------------------------------------- Painting cover (playtest start screen) */
+/* ---------------------------------------------------------------- Painting cover */
 .cover {
   position: relative;
   min-height: 100vh;
@@ -1230,6 +1171,7 @@ td:first-child {
 }
 .coverlinks {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
 }
@@ -1261,7 +1203,7 @@ td:first-child {
   }
 }
 
-/* ---------------------------------------------------------------- Tulip Book look (playtest edition) */
+/* ---------------------------------------------------------------- Tulip Book look */
 .look-book {
   --ground: #24493d;
   --ground-2: #15302a;
@@ -1462,4 +1404,51 @@ input[type='range'] {
 }
 .fxitem .card {
   display: block;
+}
+
+/* ---------------------------------------------------------------- Invitations, open tables, shared scores */
+.reopen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin: 22px max(16px, 5vw) 0;
+  padding: 14px 18px;
+  border: 2px solid var(--gold);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.reopen p {
+  margin: 0;
+}
+.reopen b,
+.tcode {
+  color: var(--gold);
+  letter-spacing: 0.06em;
+}
+.invitehead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.invitehead svg {
+  width: 34px;
+  flex: none;
+}
+.orcode {
+  margin: 16px 0 6px;
+}
+.scorepicture {
+  display: block;
+  width: min(100%, 420px, 52vh);
+  aspect-ratio: 1;
+  margin: 0 auto 16px;
+  border-radius: 14px;
+  background: var(--panel);
+}
+.cover .reopen {
+  justify-content: center;
+  margin: 0;
+  background: rgba(12, 28, 24, 0.82);
 }
