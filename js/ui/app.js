@@ -19,7 +19,7 @@ import { getRoom, GuestTable, HostTable, OnlineError } from '../net/table.js';
 import { normalizeCode } from '../net/wire.js';
 import { SUIT_NAMES, SUIT_SYMBOLS } from '../engine/cards.js';
 import { capital } from './text.js';
-import { brandMark, coverHtml, dockHtml, esc, placeTableHtml, setRenderTrump, headerHtml, ledgerHtml, marketHtml, pileHtml, resultsHtml, seatHtml, trickHtml } from './view.js';
+import { brandMark, coverHtml, dockHtml, esc, placeTableHtml, setRenderTrump, headerHtml, ledgerHtml, marketHtml, MORE_GAMES, pileHtml, resultsHtml, seatHtml, trickHtml } from './view.js';
 
 // Each edition keeps its own saved game and settings.
 const SAVE_KEY = RELEASE ? 'tulip-mania/release/save/v1' : 'tulip-mania/save/v1';
@@ -213,6 +213,7 @@ function renderHome() {
         <button type="button" class="btn ghost" data-act="rules">How to play</button>
         ${DIRECT && !installed() ? '<button type="button" class="btn ghost" data-act="install">Install as an app</button>' : ''}
       </div>
+      ${MORE_GAMES}
     </form>
   </div>`;
   window.scrollTo(0, 0);

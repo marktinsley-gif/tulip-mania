@@ -30,6 +30,9 @@ export function tulipSvg({ petal = '#ef3b55', light = '#ff8a9a', stem = '#3f9e5a
 
 export const brandMark = `<svg viewBox="-24 -52 48 92" aria-hidden="true">${tulipSvg({ flame: true })}</svg>`;
 
+/** The way to Mark's other games, on the start page and with the final scores. It opens in a new tab. */
+export const MORE_GAMES = '<a class="more-games" href="https://marktinsley-gif.github.io/board-games.html" target="_blank" rel="noopener"><b>Like this? Play my other games</b><span>More from Mark, who made Tulip Mania <span aria-hidden="true">↗</span></span></a>';
+
 /**
  * The painting cover for the start screen: Thornton's tulips of 1807,
  * with four cards and the main buttons. Play submits the settings form below it.
@@ -363,7 +366,8 @@ export function resultsHtml(ctl) {
     <h3>How the game went</h3>
     <div class="scroll"><table><thead><tr><th>Player</th><th>Days won</th><th>Best streak</th><th>Bought</th><th>Rotted</th><th>Fresh starts</th><th>Final deck</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${resultButtons(ctl)}
-    <p class="muted" id="copy-note" aria-live="polite"></p>`,
+    <p class="muted" id="copy-note" aria-live="polite"></p>
+    ${MORE_GAMES}`,
   };
 }
 

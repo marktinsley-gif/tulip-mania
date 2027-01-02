@@ -1452,3 +1452,6 @@ input[type='range'] {
   margin: 0;
   background: rgba(12, 28, 24, 0.82);
 }
+/* the way to Mark's other games: on the start page and with the final scores */
+.more-games{grid-column:1/-1;display:grid;gap:3px;text-align:center;color:inherit;text-decoration:none;border-top:1px solid color-mix(in srgb,currentColor 35%,transparent);margin-top:12px;padding:16px 8px 6px}
+.more-games b{font:400 21px/1.1 var(--title);text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}.more-games>span{font-size:15px;opacity:.85}
