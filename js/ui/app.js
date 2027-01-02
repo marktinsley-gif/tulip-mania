@@ -7,6 +7,7 @@ import { GameController, makeSetup, SPEEDS } from './controller.js';
 import { rulesHtml } from './rules-text.js';
 import { describeEvent, resultSummary } from './text.js';
 import { DIRECT, RELEASE } from './edition.js';
+import { countEnd, countStart } from './count.js';
 import { DEFAULT_EFFECTS, makeSound, normalizeEffects, SOUNDS, unlock } from './sounds.js';
 import { EffectsPlayer } from './effects.js';
 import { markTab, openLobby, reopen, tabRole } from './hosting.js';
@@ -595,6 +596,7 @@ function renderLobby() {
 function startOnlineGame(seed) {
   if (!(table instanceof HostTable)) return;
   const setup = table.setup(seed, prefs.rules);
+  countNew(setup);
   launch({ setup, history: [], settings: { ...prefs.table, pauseAfterDay: false, openHands: false } });
 }
 
@@ -655,7 +657,14 @@ function netbarHtml() {
 function startGame(seed) {
   const names = pickBotNames(4, createRng(`names-${seed}`));
   const setup = makeSetup({ seed, rules: prefs.rules, yourName: prefs.yourName, spectate: prefs.spectate, levels: prefs.levels, botNames: names });
+  countNew(setup);
   launch({ setup, history: [], settings: prefs.table });
+}
+
+/** Adds a new game to the count of games played. */
+function countNew(setup) {
+  const computers = setup.players.filter((p) => p.kind === 'bot').length;
+  countStart(setup.players.length - computers, computers, setup.rules.gameLength);
 }
 
 function launch(save, gameId = undefined) {
@@ -740,6 +749,7 @@ function renderGame() {
   if (ctl.online === 'guest' && ctl.lastError) errorText = '';
   if (ctl.isOver && !ctl.resultsShown) {
     ctl.resultsShown = true;
+    if (ctl.online !== 'guest') countEnd();
     setTimeout(showResults, effects.moves ? 2600 : 900);
   }
 }
@@ -1071,6 +1081,7 @@ document.addEventListener('click', (e) => {
       return;
     case 'restart':
       closeDialog();
+      countNew(ctl.setup);
       return launch({ setup: ctl.setup, history: [], settings: ctl.settings });
     case 'newgame':
       closeDialog();
